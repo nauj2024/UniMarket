@@ -33,6 +33,7 @@ import com.atenea.unimarket.datos.modelo.Servicio;
 import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.negocio.CategoriaNoEncontradaException;
 import com.atenea.unimarket.negocio.CondicionesBloqueadasException;
+import com.atenea.unimarket.negocio.ServicioGuardadoService;
 import com.atenea.unimarket.negocio.ServicioService;
 import com.atenea.unimarket.negocio.UsuarioService;
 import com.atenea.unimarket.presentacion.formulario.FranjaFormulario;
@@ -45,10 +46,12 @@ public class ServicioController {
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", COLOMBIA);
 
     private final ServicioService servicios;
+    private final ServicioGuardadoService guardados;
     private final UsuarioService usuarios;
 
-    public ServicioController(ServicioService servicios, UsuarioService usuarios) {
+    public ServicioController(ServicioService servicios, ServicioGuardadoService guardados, UsuarioService usuarios) {
         this.servicios = servicios;
+        this.guardados = guardados;
         this.usuarios = usuarios;
     }
 
@@ -200,15 +203,15 @@ public class ServicioController {
         Servicio servicio = servicios.buscarPorId(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         ZonedDateTime publicacion = servicio.getFechaPublicacion().atZone(PerfilController.ZONA);
-        boolean esOfertador = usuarios.buscarPorGoogleSub(oidc.getSubject())
-                .map(usuario -> usuario.getId().equals(servicio.getOfertador().getId()))
-                .orElse(false);
+        Usuario usuario = usuarioActual(oidc);
+        boolean esOfertador = usuario.getId().equals(servicio.getOfertador().getId());
                 if (servicio.getEstado() != EstadoServicio.DISPONIBLE && !esOfertador) {
                     redireccion.addFlashAttribute("aviso", "Este servicio ya no está disponible.");
                     return "redirect:/servicios";
                 }
         model.addAttribute("servicio", servicio);
         model.addAttribute("esOfertador", esOfertador);
+        model.addAttribute("guardado", !esOfertador && guardados.estaGuardado(usuario.getId(), id));
         model.addAttribute("tarifa", pesos(servicio.getTarifaPorHora()));
         model.addAttribute("fechaPublicacionIso", publicacion.toOffsetDateTime().toString());
         model.addAttribute("fechaPublicacionTexto", FECHA.format(publicacion));

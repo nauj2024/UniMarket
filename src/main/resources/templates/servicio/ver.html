@@ -23,6 +23,10 @@
         <p th:text="${mensaje}">Tu servicio fue publicado.</p>
         <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
     </div>
+    <div th:if="${error}" class="alert theme-danger mb-6" role="alert">
+        <p th:text="${error}">No se pudo guardar el servicio.</p>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
+    </div>
 
     <article>
         <header class="page-head">
@@ -73,6 +77,13 @@
                         </div>
                     </dl>
                     <div class="rate-actions">
+                        <form th:if="${!esOfertador and !guardado}"
+                              th:action="@{/servicios/{id}/guardar(id=${servicio.id})}" method="post" class="m-0">
+                            <button type="submit" class="btn-outline theme-primary">Guardar</button>
+                        </form>
+                        <span th:if="${!esOfertador and guardado}" class="btn-outline theme-primary" role="status">
+                            Guardado ✓
+                        </span>
                         <a th:unless="${esOfertador}" th:if="${servicio.estado.name() == 'DISPONIBLE'}"
                            th:href="@{/servicios/{id}/solicitar(id=${servicio.id})}" class="btn-solid theme-primary">Solicitar servicio</a>
                         <a th:unless="${esOfertador}" th:href="@{/servicios/{id}/chat(id=${servicio.id})}" class="btn-outline theme-primary">Chatear con el ofertador</a>

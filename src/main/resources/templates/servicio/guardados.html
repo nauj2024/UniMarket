@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mis guardados | UniMarket</title>
+    <link th:replace="~{fragmentos/bootstrap :: styles}">
+</head>
+<body>
+<header th:replace="~{fragmentos/encabezado :: encabezado('guardados')}"></header>
+<main class="container app-main">
+    <div class="page-head">
+        <h1>Mis guardados</h1>
+        <p>Servicios que guardaste para consultar después.</p>
+    </div>
+
+    <section class="panel" th:unless="${#lists.isEmpty(guardados)}" aria-label="Servicios guardados">
+        <ul class="service-list">
+            <li th:each="guardado : ${guardados}">
+                <article class="service-row">
+                    <h2>
+                        <a th:href="@{/servicios/{id}(id=${guardado.servicio.id})}"
+                           th:text="${guardado.servicio.titulo}">Título</a>
+                    </h2>
+                    <p class="service-meta" th:text="${guardado.servicio.categoria.nombre}">Categoría</p>
+                    <p class="service-rate mb-0">
+                        <data th:value="${guardado.servicio.tarifaPorHora}"
+                              th:text="${formato.pesos(guardado.servicio.tarifaPorHora)}">$25.000 COP</data>
+                        <small>por hora</small>
+                    </p>
+                </article>
+            </li>
+        </ul>
+    </section>
+
+    <section class="panel" th:if="${#lists.isEmpty(guardados)}">
+        <p class="mb-0">
+            Todavía no has guardado servicios. Explora el
+            <a th:href="@{/servicios}">catálogo</a> y guarda los que te interesen.
+        </p>
+    </section>
+</main>
+<script th:replace="~{fragmentos/bootstrap :: scripts}"></script>
+</body>
+</html>

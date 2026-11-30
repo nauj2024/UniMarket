@@ -136,8 +136,9 @@ Basado en el [esquema, E3 p. 13](diagramas/persistencia.png). Todas las tablas t
 | `notificador` | `usuario_id integer NN`, `solicitud_id integer NN`, `mensaje text NN`, `leida boolean NN`, `fecha_creacion timestamp NN`, `tipo tipo_notificacion NN` |
 | `conversacion` | `servicio_id integer NN`, `cliente_id integer NN`, `fecha_creacion timestamp NN`; `UNIQUE (servicio_id, cliente_id)` |
 | `mensaje` | `conversacion_id integer NN`, `autor_id integer NN`, `contenido text NN` (no vacío, máximo 1000 caracteres), `fecha_envio timestamp NN` |
+| `servicio_guardado` | `usuario_id integer NN`, `servicio_id integer NN`, `fecha_guardado timestamp NN`; `UNIQUE (usuario_id, servicio_id)` |
 
-Las claves foráneas enlazan perfil con usuario; servicio con usuario y categoría; solicitud con cliente y servicio; propuesta con solicitud y autor; notificador con usuario; solicitud; conversacion con servicio y cliente; mensaje con conversacion y autor.
+Las claves foráneas enlazan perfil con usuario; servicio con usuario y categoría; solicitud con cliente y servicio; propuesta con solicitud y autor; notificador con usuario; solicitud; conversacion con servicio y cliente; mensaje con conversacion y autor; servicio_guardado con usuario y servicio.
 
 Los campos académicos y de servicios del formulario de [CU-04](requisitos.md#cu-04-crear-y-actualizar-perfil) (carrera, semestre, avance, intereses, experiencia, especialidad) se agregarán a `perfil` en una migración posterior. `google_sub` guarda el claim `sub` de Google, identificador estable de la cuenta. El esquema original incluía `password_hash`, `telefono` en usuario y `verificado` en perfil; se retiraron porque no hay contraseñas, el teléfono de contacto vive en perfil y toda cuenta queda verificada al iniciar sesión. Usuario y perfil se crean en la misma transacción al guardar el formulario de [CU-04](requisitos.md#cu-04-crear-y-actualizar-perfil); no existe usuario sin perfil. `perfil.horarios_disponibilidad` guarda un arreglo JSON de franjas semanales, por ejemplo `[{"dia":"LUNES","inicio":"08:00","fin":"10:00"}]`, con `dia` de `LUNES` a `DOMINGO`, horas `HH:MM` e `inicio` anterior a `fin`. SQLite no tiene tipo JSON de columna, así que se guarda como texto con un `CHECK` de `json_valid`; la aplicación valida la forma de cada franja. Los valores de `tipo_notificacion` son los enumerados en entidades y asociaciones.
 
@@ -145,5 +146,5 @@ En `servicio`, la tarifa se guarda en pesos colombianos enteros, sin decimales, 
 
 
 El chat no aparece en E3. Una conversación es única por servicio y cliente: el ofertador es el del servicio, así que no se guarda aparte. La conversación se crea al enviar el primer mensaje. Cada mensaje guarda su autor y su fecha, tiene máximo 1000 caracteres y no se edita ni se borra, para conservarlo como posible evidencia de una denuncia futura.
-El esquema cubre principalmente compra y publicación. Falta representar el grupo de solicitudes competidoras, fecha límite, horarios acordados y acuerdo aceptado explícito, además de persistencia para reseñas, denuncias y guardados. Completar esas estructuras para cumplir los casos de uso.
+El esquema cubre principalmente compra, publicación y guardado de servicios. Falta representar el grupo de solicitudes competidoras, fecha límite, horarios acordados y acuerdo aceptado explícito, además de persistencia para reseñas y denuncias. Completar esas estructuras para cumplir los casos de uso.
 
