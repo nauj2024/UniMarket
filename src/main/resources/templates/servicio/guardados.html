@@ -19,9 +19,14 @@
             <li th:each="guardado : ${guardados}">
                 <article class="service-row">
                     <h2>
-                        <a th:href="@{/servicios/{id}(id=${guardado.servicio.id})}"
+                        <a th:if="${guardado.servicio.estado.name() == 'DISPONIBLE'}"
+                           th:href="@{/servicios/{id}(id=${guardado.servicio.id})}"
                            th:text="${guardado.servicio.titulo}">Título</a>
+                        <span th:unless="${guardado.servicio.estado.name() == 'DISPONIBLE'}"
+                              th:text="${guardado.servicio.titulo}">Título</span>
                     </h2>
+                    <p th:unless="${guardado.servicio.estado.name() == 'DISPONIBLE'}"
+                       class="service-meta">No disponible</p>
                     <p class="service-meta" th:text="${guardado.servicio.categoria.nombre}">Categoría</p>
                     <p class="service-rate mb-0">
                         <data th:value="${guardado.servicio.tarifaPorHora}"

@@ -93,6 +93,32 @@ class ServicioGuardadoServiceTests {
     }
 
     @Test
+    void guardarNoFallaSiOtroIntentoYaInsertoElRegistro() {
+        jdbc.update("INSERT INTO servicio_guardado (usuario_id, servicio_id, fecha_guardado) VALUES (?, ?, ?)",
+                betoId, servicioId, "2026-03-01 10:00:00");
+        ServicioGuardado existente = guardados.findByUsuarioIdAndServicioId(betoId, servicioId).orElseThrow();
+
+        ServicioGuardado resultado = servicioGuardado.guardar(betoId, servicioId);
+
+        assertThat(resultado.getId()).isEqualTo(existente.getId());
+        assertThat(resultado.getFechaGuardado()).isEqualTo(existente.getFechaGuardado());
+        assertThat(guardados.count()).isEqualTo(1);
+    }
+
+    @Test
+    void guardarRechazaUnServicioQueYaNoEstaDisponible() {
+        Servicio servicio = servicios.findById(servicioId).orElseThrow();
+        servicio.activar();
+        servicios.saveAndFlush(servicio);
+
+        assertThatThrownBy(() -> servicioGuardado.guardar(betoId, servicioId))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .hasMessage("Este servicio ya no está disponible y no se puede guardar.");
+
+        assertThat(guardados.count()).isZero();
+    }
+
+    @Test
     void guardarUnServicioInexistenteLanzaLaExcepcionExistente() {
         assertThatThrownBy(() -> servicioGuardado.guardar(betoId, 999999))
                 .isInstanceOf(ServicioNoEncontradoException.class);

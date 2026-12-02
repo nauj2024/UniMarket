@@ -14,6 +14,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.negocio.ServicioGuardadoNoPermitidoException;
 import com.atenea.unimarket.negocio.ServicioGuardadoService;
+import com.atenea.unimarket.negocio.ServicioNoDisponibleException;
 import com.atenea.unimarket.negocio.ServicioNoEncontradoException;
 import com.atenea.unimarket.negocio.UsuarioService;
 
@@ -41,6 +42,9 @@ public class ServicioGuardadoController {
             return "redirect:/servicios/" + id;
         } catch (ServicioNoEncontradoException noExiste) {
             redireccion.addFlashAttribute("error", noExiste.getMessage());
+            return "redirect:/servicios";
+        } catch (ServicioNoDisponibleException noDisponible) {
+            redireccion.addFlashAttribute("error", noDisponible.getMessage());
             return "redirect:/servicios";
         }
     }

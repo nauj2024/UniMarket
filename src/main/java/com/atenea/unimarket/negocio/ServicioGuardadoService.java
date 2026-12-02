@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.atenea.unimarket.datos.modelo.EstadoServicio;
 import com.atenea.unimarket.datos.modelo.Servicio;
 import com.atenea.unimarket.datos.modelo.ServicioGuardado;
 import com.atenea.unimarket.datos.modelo.Usuario;
@@ -33,14 +34,18 @@ public class ServicioGuardadoService {
     /** Guarda el servicio para el usuario; repetir la operación conserva el registro existente. */
     @Transactional
     public ServicioGuardado guardar(Integer usuarioId, Integer servicioId) {
+        guardados.insertarSiDisponible(usuarioId, servicioId, Instant.now(reloj));
         Usuario usuario = usuarios.findById(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("El usuario no existe."));
         Servicio servicio = servicios.findById(servicioId).orElseThrow(ServicioNoEncontradoException::new);
         if (servicio.getOfertador().getId().equals(usuarioId)) {
             throw new ServicioGuardadoNoPermitidoException();
         }
+        if (servicio.getEstado() != EstadoServicio.DISPONIBLE) {
+            throw new ServicioNoDisponibleException();
+        }
         return guardados.findByUsuarioIdAndServicioId(usuarioId, servicioId)
-                .orElseGet(() -> guardados.save(new ServicioGuardado(usuario, servicio, Instant.now(reloj))));
+                .orElseThrow(() -> new IllegalStateException("No se pudo registrar el servicio guardado."));
     }
 
     @Transactional(readOnly = true)

@@ -10,6 +10,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.atenea.unimarket.datos.modelo.Servicio;
 import com.atenea.unimarket.datos.repositorio.PerfilRepository;
 import com.atenea.unimarket.datos.repositorio.ServicioGuardadoRepository;
 import com.atenea.unimarket.datos.repositorio.ServicioRepository;
@@ -146,6 +147,24 @@ class ServicioGuardadoControllerTests {
     }
 
     @Test
+    void guardarUnServicioNoDisponibleMuestraErrorEnElCatalogo() throws Exception {
+        Servicio servicio = servicios.findById(servicioId).orElseThrow();
+        servicio.activar();
+        servicios.saveAndFlush(servicio);
+
+        mvc.perform(post("/servicios/" + servicioId + "/guardar").with(beto()).with(csrf()))
+                .andExpect(redirectedUrl("/servicios"))
+                .andExpect(flash().attribute("error",
+                        "Este servicio ya no está disponible y no se puede guardar."));
+
+        mvc.perform(get("/servicios").with(beto())
+                        .flashAttr("error", "Este servicio ya no está disponible y no se puede guardar."))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "Este servicio ya no está disponible y no se puede guardar.")));
+    }
+
+    @Test
     void guardadosListaSoloLosServiciosDelUsuarioActual() throws Exception {
         Integer otroServicioId = publicar("Cálculo II");
         servicioGuardado.guardar(betoId, servicioId);
@@ -168,6 +187,21 @@ class ServicioGuardadoControllerTests {
                 .andExpect(view().name("servicio/guardados"))
                 .andExpect(content().string(containsString("Todavía no has guardado servicios.")))
                 .andExpect(content().string(containsString("/servicios")));
+    }
+
+    @Test
+    void guardadosMuestraNoDisponibleSinEnlaceAlDetalle() throws Exception {
+        servicioGuardado.guardar(betoId, servicioId);
+        Servicio servicio = servicios.findById(servicioId).orElseThrow();
+        servicio.activar();
+        servicios.saveAndFlush(servicio);
+
+        mvc.perform(get("/guardados").with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("No disponible")))
+                .andExpect(content().string(not(containsString("href=\"/servicios/" + servicioId + "\""))));
+
+        assertThat(guardados.count()).isEqualTo(1);
     }
 
     private Integer publicar(String titulo) {
