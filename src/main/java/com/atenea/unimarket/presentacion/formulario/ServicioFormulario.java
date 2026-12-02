@@ -2,6 +2,7 @@ package com.atenea.unimarket.presentacion.formulario;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import com.atenea.unimarket.datos.modelo.Servicio;
 import com.atenea.unimarket.negocio.DatosServicio;
@@ -45,7 +46,20 @@ public class ServicioFormulario {
     @Valid
     private List<FranjaFormulario> franjas = new ArrayList<>();
 
-        /** A form prefilled with the current values of a service, to edit it. */
+    /** Version of the service the edit form was loaded with; unused when publishing. */
+    private Integer version;
+
+    /** Identifies this opened publish form; resubmitting it must not publish twice. Unused when editing. */
+    private UUID clavePublicacion;
+
+    /** An empty publish form with its own submission key. */
+    public static ServicioFormulario nuevo() {
+        ServicioFormulario formulario = new ServicioFormulario();
+        formulario.clavePublicacion = UUID.randomUUID();
+        return formulario;
+    }
+
+    /** A form prefilled with the current values of a service, to edit it. */
     public static ServicioFormulario desde(Servicio servicio) {
         ServicioFormulario formulario = new ServicioFormulario();
         formulario.categoriaId = servicio.getCategoria().getId();
@@ -57,6 +71,7 @@ public class ServicioFormulario {
         formulario.especialidad = servicio.getEspecialidad();
         formulario.franjas = new ArrayList<>(
                 servicio.getHorariosDisponibilidad().stream().map(FranjaFormulario::desde).toList());
+        formulario.version = servicio.getVersion();
         return formulario;
     }
 
@@ -121,11 +136,27 @@ public class ServicioFormulario {
         this.especialidad = especialidad;
     }
 
+    public UUID getClavePublicacion() {
+        return clavePublicacion;
+    }
+
+    public void setClavePublicacion(UUID clavePublicacion) {
+        this.clavePublicacion = clavePublicacion;
+    }
+
     public List<FranjaFormulario> getFranjas() {
         return franjas;
     }
 
     public void setFranjas(List<FranjaFormulario> franjas) {
         this.franjas = franjas;
+    }
+
+    public Integer getVersion() {
+        return version;
+    }
+
+    public void setVersion(Integer version) {
+        this.version = version;
     }
 }

@@ -20,7 +20,7 @@ Actor principal: cliente. Requiere perfiles de cliente y ofertador y un servicio
 4. 4. El ofertador acepta, rechaza o contrapropone tarifa e intensidad. El cliente puede aceptar o volver a proponer solo tarifa. Una contrapropuesta debe modificar algo de la propuesta vigente (para el cliente, la tarifa); si no cambia nada, el sistema la rechaza sin registrar una ronda nueva ni notificar.
 5. Se conservan todas las propuestas, sus autores, fechas y resultado. No hay límite fijo de rondas.
 6. La aceptación de la propuesta vigente por la contraparte registra el acuerdo y activa la solicitud. No basta la aceptación unilateral de las condiciones originales por el cliente.
-7. Cuando el cliente acepta, se cancelan sus otras solicitudes abiertas para el mismo servicio buscado. Solo la primera aceptación concurrente debe producir el acuerdo. La agrupación de solicitudes competidoras se detalla en las preguntas abiertas de este caso.
+7. Cuando el cliente acepta, el sistema le muestra sus otras solicitudes en negociación y cancela, junto con el acuerdo, las que él marque como del mismo servicio buscado; ninguna viene marcada. Solo la primera aceptación concurrente debe producir el acuerdo: si una aceptación ya canceló la otra solicitud, la otra aceptación falla.
 8. Se notifica el acuerdo a ambas partes y las cancelaciones a los ofertadores no seleccionados.
 9. El cliente confirma que recibió el servicio y se cierra la solicitud, conservando el historial y el acuerdo.
 
@@ -34,8 +34,7 @@ Excepciones:
 
 Por definir en compra y negociación:
 
-- Cómo identificar las solicitudes del mismo servicio buscado entre ofertas de distintos ofertadores. La cancelación se limita a ese grupo, no a todas las solicitudes del cliente.
-- Si la cancelación de competidoras también se dispara cuando acepta el ofertador y cómo garantizar que solo el primer acuerdo concurrente se registra.
+- Si la cancelación de competidoras también debe ofrecerse cuando acepta el ofertador.
 - Desde cuándo corre el plazo de entrega y cómo se refleja su vencimiento en la solicitud. El [ciclo de estados](diseno.md#estados) distingue el cierre del servicio del cumplimiento de la solicitud.
 
 Historias de E2 pp. 25-26: `COMPRA-CLI-H01` contratar condiciones publicadas; `H02` negociar; `H03` terminar sin compra; `H04` evitar contrataciones simultáneas para la misma búsqueda; `H05` confirmar finalización. Los cinco identificadores comparten el prefijo `COMPRA-CLI-`.
@@ -52,6 +51,7 @@ Actor principal: ofertador. E2 pp. 6-7, 26-27; E3 pp. 3, 7-8, 11.
 - Para editar un servicio propio, cargar sus valores actuales y aplicar las validaciones de publicación.
 - Si hay una negociación o transacción en curso, bloquear cambios a tarifa e intensidad; permitir modificar los demás campos. Esto no impide contrapropuestas dentro de la negociación.
 - Si una nueva publicación es muy similar a otra del mismo ofertador, advertir y permitir continuar o editar la existente. La advertencia no prohíbe duplicados. Falta definir el criterio de similitud.
+- Reenviar el mismo formulario de publicación, por ejemplo al reintentar tras una respuesta incierta, no crea otra publicación: lleva a la ya creada. Cada formulario abierto por separado publica un servicio propio, aunque sus datos sean idénticos.
 
 Historias: `OFERTA-OFE-H01` publicar; `OFERTA-OFE-H02` actualizar; `OFERTA-OFE-H03` revisar posible duplicado.
 

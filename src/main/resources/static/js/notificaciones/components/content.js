@@ -7,7 +7,7 @@ const html = htm.bind(h);
 
 const categories = [
     { label: 'Negociación', types: ['SOLICITUD_RECIBIDA', 'CONTRAPROPUESTA_RECIBIDA'] },
-    { label: 'Acuerdos', types: ['ACUERDO_CONFIRMADO'] },
+    { label: 'Acuerdos', types: ['ACUERDO_CONFIRMADO', 'SERVICIO_FINALIZADO'] },
     { label: 'Cancelaciones', types: ['SOLICITUD_RECHAZADA'] },
 ];
 

@@ -366,6 +366,63 @@ class SolicitudCompraControllerTests {
     }
 
     @Test
+    void alAceptarElClienteEligeQueOtrasSolicitudesCancelar() throws Exception {
+        Integer carlosId = perfiles.registrar("sub-carlos", "carlos@unal.edu.co", "Carlos", "3001112233", List.of())
+                .getUsuario().getId();
+        Integer tutorias = catalogo.categorias().stream().filter(c -> c.getNombre().equals("Tutorías"))
+                .findFirst().orElseThrow().getId();
+        Integer deCarlos = catalogo.publicar(carlosId, new DatosServicio(tutorias, "Cálculo con Carlos",
+                "Tutorías de cálculo diferencial.", 25000, 4, null, null, List.of())).getId();
+        Integer elegida = solicitudes.crear(betoId, servicioId, null).getId();
+        Integer otra = solicitudes.crear(betoId, deCarlos, null).getId();
+        solicitudes.contraproponer(elegida, anaId, 30000, 6);
+        String vigente = propuestaRepository.findFirstBySolicitudIdOrderByNumeroRondaDesc(elegida).orElseThrow()
+                .getId().toString();
+
+        mvc.perform(get("/solicitudes/" + elegida).with(beto()))
+                .andExpect(content().string(containsString("name=\"cancelar\" value=\"" + otra + "\"")))
+                .andExpect(content().string(containsString("Cálculo con Carlos · Carlos")));
+        mvc.perform(post("/solicitudes/" + elegida + "/aceptar").with(beto()).with(csrf())
+                        .param("propuestaId", vigente).param("cancelar", otra.toString()))
+                .andExpect(redirectedUrl("/solicitudes/" + elegida))
+                .andExpect(flash().attributeExists("mensaje"));
+
+        assertThat(solicitudRepository.findById(elegida).orElseThrow().getEstado()).isEqualTo(EstadoSolicitud.ACTIVA);
+        assertThat(solicitudRepository.findById(otra).orElseThrow().getEstado()).isEqualTo(EstadoSolicitud.CANCELADA);
+    }
+
+    @Test
+    void soloElClienteConfirmaLaFinalizacionYLaSolicitudQuedaCerrada() throws Exception {
+        Integer solicitudId = solicitudes.crear(betoId, servicioId, null).getId();
+        solicitudes.aceptar(solicitudId, anaId,
+                propuestaRepository.findFirstBySolicitudIdOrderByNumeroRondaDesc(solicitudId).orElseThrow().getId());
+
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(content().string(containsString("Confirmar finalización del servicio")));
+        mvc.perform(get("/solicitudes/" + solicitudId).with(ana()))
+                .andExpect(content().string(not(containsString("Confirmar finalización del servicio"))));
+        mvc.perform(post("/solicitudes/" + solicitudId + "/finalizar").with(ana()).with(csrf()))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attributeExists("aviso"));
+        assertThat(solicitudRepository.findById(solicitudId).orElseThrow().getEstado())
+                .isEqualTo(EstadoSolicitud.ACTIVA);
+
+        mvc.perform(post("/solicitudes/" + solicitudId + "/finalizar").with(beto()).with(csrf()))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attributeExists("mensaje"));
+
+        assertThat(solicitudRepository.findById(solicitudId).orElseThrow().getEstado())
+                .isEqualTo(EstadoSolicitud.CERRADA);
+        assertThat(servicios.findById(servicioId).orElseThrow().getEstado()).isEqualTo(EstadoServicio.CERRADO);
+        mvc.perform(get("/notificaciones").with(ana()))
+                .andExpect(content().string(containsString("confirmó la finalización")))
+                .andExpect(content().string(containsString("SERVICIO_FINALIZADO")));
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(content().string(containsString("Servicio finalizado y cerrado")))
+                .andExpect(content().string(not(containsString("Confirmar finalización del servicio"))));
+    }
+
+    @Test
     void sinPerfilNoPuedeSolicitar() throws Exception {
         mvc.perform(get("/servicios/" + servicioId + "/solicitar").with(como("sub-nuevo")))
                 .andExpect(redirectedUrl("/perfil/nuevo"));

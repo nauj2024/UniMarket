@@ -56,6 +56,9 @@ class ServicioControllerTests {
     @Autowired
     org.springframework.jdbc.core.JdbcTemplate jdbc;
 
+    @Autowired
+    javax.sql.DataSource dataSource;
+
     Integer anaId;
     Integer tutoriasId;
 
@@ -112,6 +115,61 @@ class ServicioControllerTests {
                 .andExpect(content().string(containsString("Cálculo I")));
         mvc.perform(get("/perfiles/" + anaId).with(ana()))
                 .andExpect(content().string(containsString("Cálculo I")));
+    }
+
+    @Test
+    void repetirElEnvioDelFormularioLlevaALaPublicacionOriginal() throws Exception {
+        String clave = clavePublicacion(mvc.perform(get("/servicios/nuevo").with(ana()))
+                .andReturn().getResponse().getContentAsString());
+
+        String primera = mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()), "clavePublicacion", clave))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()), "clavePublicacion", clave))
+                .andExpect(redirectedUrl(primera))
+                .andExpect(flash().attribute("mensaje", "Tu servicio fue publicado."));
+
+        assertThat(servicios.count()).isEqualTo(1);
+        assertThat(primera).isEqualTo("/servicios/" + servicios.findAll().getFirst().getId());
+    }
+
+    @Test
+    void cadaFormularioAbiertoPublicaPorSeparado() throws Exception {
+        String primera = clavePublicacion(mvc.perform(get("/servicios/nuevo").with(ana()))
+                .andReturn().getResponse().getContentAsString());
+        String segunda = clavePublicacion(mvc.perform(get("/servicios/nuevo").with(ana()))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(primera).isNotEqualTo(segunda);
+
+        for (String clave : List.of(primera, segunda)) {
+            mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()), "clavePublicacion", clave))
+                    .andExpect(status().is3xxRedirection());
+        }
+
+        assertThat(servicios.count()).isEqualTo(2);
+    }
+
+    @Test
+    void laClaveDeEnvioSobreviveAErroresYAccionesDeFranja() throws Exception {
+        String clave = java.util.UUID.randomUUID().toString();
+        String conError = mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()),
+                        "clavePublicacion", clave, "tarifaPorHora", "0"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String conFranja = mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()),
+                        "clavePublicacion", clave).param("accion", "agregarFranja"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(clavePublicacion(conError)).isEqualTo(clave);
+        assertThat(clavePublicacion(conFranja)).isEqualTo(clave);
+        assertThat(servicios.count()).isZero();
+    }
+
+    @Test
+    void elFormularioDeEdicionNoLlevaClaveDeEnvio() throws Exception {
+        Integer id = publicarDeAna();
+        mvc.perform(get("/servicios/" + id + "/editar").with(ana()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("clavePublicacion"))));
     }
 
     @Test
@@ -355,6 +413,85 @@ class ServicioControllerTests {
     }
 
     @Test
+    void elFormularioDeEdicionLlevaLaVersionQueSeCargo() throws Exception {
+        Integer id = publicarDeAna();
+
+        assertThat(versionDelFormulario(id)).isEqualTo("0");
+        mvc.perform(valido(post("/servicios/" + id + "/editar").with(ana()).with(csrf()), "titulo", "Cálculo II"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(versionDelFormulario(id)).isEqualTo("1");
+    }
+
+    @Test
+    void guardarDesdeUnaPestanaDesactualizadaMuestraElConflictoYConservaElTituloGuardado() throws Exception {
+        Integer id = publicarDeAna();
+        String pestanaA = versionDelFormulario(id);
+        String pestanaB = versionDelFormulario(id);
+
+        mvc.perform(valido(post("/servicios/" + id + "/editar").with(ana()).with(csrf()),
+                        "version", pestanaA, "titulo", "Cálculo II"))
+                .andExpect(redirectedUrl("/servicios/" + id));
+
+        mvc.perform(valido(post("/servicios/" + id + "/editar").with(ana()).with(csrf()),
+                        "version", pestanaB, "descripcion", "Solo cambie la descripcion."))
+                .andExpect(status().isConflict())
+                .andExpect(flash().attributeCount(0))
+                .andExpect(content().string(containsString("Este servicio cambió mientras lo editabas")))
+                .andExpect(content().string(containsString("href=\"/servicios/" + id + "/editar\"")))
+                .andExpect(content().string(containsString("Solo cambie la descripcion.")));
+
+        Servicio servicio = servicios.findById(id).orElseThrow();
+        assertThat(servicio.getTitulo()).isEqualTo("Cálculo II");
+        assertThat(servicio.getDescripcion()).isEqualTo("Tutorías de cálculo diferencial.");
+
+        // Recovery: reloading the saved version lets the description change go through.
+        mvc.perform(valido(post("/servicios/" + id + "/editar").with(ana()).with(csrf()),
+                        "version", versionDelFormulario(id), "titulo", "Cálculo II",
+                        "descripcion", "Solo cambie la descripcion."))
+                .andExpect(redirectedUrl("/servicios/" + id));
+        servicio = servicios.findById(id).orElseThrow();
+        assertThat(servicio.getTitulo()).isEqualTo("Cálculo II");
+        assertThat(servicio.getDescripcion()).isEqualTo("Solo cambie la descripcion.");
+    }
+
+    @Test
+    void siOtraEscrituraBloqueaElGuardadoPideReintentarSinPerderLosDatos() throws Exception {
+        Integer id = publicarDeAna();
+
+        try (java.sql.Connection otra = dataSource.getConnection()) {
+            otra.setAutoCommit(false);
+            try (var bloqueo = otra.prepareStatement("UPDATE usuario SET nombre = nombre WHERE id = ?")) {
+                bloqueo.setInt(1, anaId);
+                bloqueo.executeUpdate();
+            }
+
+            mvc.perform(get("/api/servicios").with(ana()))
+                    .andExpect(status().isOk());
+
+            mvc.perform(valido(post("/servicios/" + id + "/editar").with(ana()).with(csrf()), "titulo", "Cálculo II"))
+                    .andExpect(status().isConflict())
+                    .andExpect(content().string(containsString("Intenta guardar de nuevo.")))
+                    .andExpect(content().string(not(containsString("Este servicio cambió mientras lo editabas"))))
+                    .andExpect(content().string(containsString("name=\"version\" value=\"0\"")));
+            otra.rollback();
+        }
+
+        mvc.perform(valido(post("/servicios/" + id + "/editar").with(ana()).with(csrf()), "titulo", "Cálculo II"))
+                .andExpect(redirectedUrl("/servicios/" + id));
+        assertThat(servicios.findById(id).orElseThrow().getTitulo()).isEqualTo("Cálculo II");
+    }
+
+    @Test
+    void lasAccionesDeFranjaAlEditarConservanLaVersionDelFormulario() throws Exception {
+        Integer id = publicarDeAna();
+
+        mvc.perform(valido(post("/servicios/" + id + "/editar").with(ana()).with(csrf()),
+                        "version", "7", "accion", "agregarFranja"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"version\" value=\"7\"")));
+    }
+
+    @Test
     void otroUsuarioNoPuedeEditarElServicio() throws Exception {
         Integer id = publicarDeAna();
         perfiles.registrar("sub-beto", "beto@unal.edu.co", "Beto", "3109876543", List.of());
@@ -505,6 +642,23 @@ class ServicioControllerTests {
                 .toList();
     }
 
+    /** The version hidden in the edit form, as a fresh tab would load it. */
+    private String versionDelFormulario(Integer id) throws Exception {
+        String html = mvc.perform(get("/servicios/" + id + "/editar").with(ana())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        java.util.regex.Matcher valor = java.util.regex.Pattern
+                .compile("name=\"version\" value=\"(\\d+)\"").matcher(html);
+        assertThat(valor.find()).as("hidden version field").isTrue();
+        return valor.group(1);
+    }
+
+    private static String clavePublicacion(String html) {
+        java.util.regex.Matcher campo = java.util.regex.Pattern
+                .compile("name=\"clavePublicacion\" value=\"([^\"]+)\"").matcher(html);
+        assertThat(campo.find()).as("hidden clavePublicacion field").isTrue();
+        return campo.group(1);
+    }
+
     private Integer publicarDeAna() {
         return catalogo.publicar(anaId, new DatosServicio(tutoriasId, "Cálculo I",
                 "Tutorías de cálculo diferencial.", 25000, 4, null, null, List.of())).getId();
@@ -518,6 +672,7 @@ class ServicioControllerTests {
         campos.put("descripcion", "Tutorías de cálculo diferencial.");
         campos.put("tarifaPorHora", "25000");
         campos.put("intensidadHoraria", "4");
+        campos.put("version", "0");
         for (int i = 0; i < cambios.length; i += 2) {
             campos.put(cambios[i], cambios[i + 1]);
         }

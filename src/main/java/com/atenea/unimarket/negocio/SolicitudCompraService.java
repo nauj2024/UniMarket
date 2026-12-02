@@ -4,6 +4,7 @@ import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -138,21 +139,35 @@ public class SolicitudCompraService {
         return solicitud;
     }
 
-    /** La contraparte acepta la propuesta vigente: la solicitud y el servicio pasan a estar ACTIVA/ACTIVO. */
+    /** Acepta la propuesta vigente sin cancelar otras solicitudes del cliente. */
     @Transactional
     public SolicitudCompra aceptar(Integer solicitudId, Integer usuarioId, Integer propuestaId) {
+        return aceptar(solicitudId, usuarioId, propuestaId, List.of());
+    }
+
+    /**
+     * La contraparte acepta la propuesta vigente: la solicitud y el servicio pasan a estar ACTIVA/ACTIVO.
+     * Un servicio admite un solo acuerdo activo: si otra solicitud del mismo servicio ya lo activó,
+     * incluso en una aceptación concurrente, esta falla con {@link SolicitudNoPermitidaException},
+     * no cambia nada ni notifica, y la solicitud sigue en negociación.
+     * <p>
+     * COMPRA-CLI-H04: si acepta el cliente, en la misma transacción se cancelan las solicitudes que él
+     * eligió en {@code cancelar} entre sus otras negociaciones abiertas, y se avisa a esos ofertadores.
+     * Los identificadores que no son negociaciones abiertas del cliente se ignoran; si alguno ya tiene
+     * un acuerdo activo del cliente, la aceptación falla sin cambiar nada.
+     * <p>
+     * La transacción escribe antes de leer: en SQLite, una transacción que leyó y luego intenta
+     * escribir puede fallar con SQLITE_BUSY en lugar de esperar el bloqueo. Al tomar el servicio
+     * primero, una aceptación concurrente espera y luego encuentra el servicio ya activo. Si la
+     * aceptación no es válida, la excepción deshace esa toma.
+     */
+    @Transactional
+    public SolicitudCompra aceptar(Integer solicitudId, Integer usuarioId, Integer propuestaId,
+            Collection<Integer> cancelar) {
+        boolean servicioTomado = servicios.activarSiDisponible(solicitudId) == 1;
         SolicitudCompra solicitud = solicitudes.findById(solicitudId)
                 .orElseThrow(SolicitudNoEncontradaException::new);
 
-        Integer servicioId = solicitud.getServicio().getId();
-        List<SolicitudCompra> negociacionesAbiertas = solicitudes
-                .findByServicioIdAndEstado(servicioId, EstadoSolicitud.NEGOCIANDO);
-
-        if (solicitud.getServicio().getEstado() != EstadoServicio.DISPONIBLE
-                || solicitudes.existsByServicioIdAndEstadoIn(servicioId, List.of(EstadoSolicitud.ACTIVA))) {
-            throw new SolicitudNoPermitidaException("Este servicio ya fue contratado en otra negociación.");
-        }
-        
         exigirParticipante(solicitud, usuarioId);
         if (solicitud.getEstado() != EstadoSolicitud.NEGOCIANDO) {
             throw new SolicitudNoPermitidaException("La solicitud no se encuentra en negociación.");
@@ -169,16 +184,25 @@ public class SolicitudCompraService {
         if (!ultimaPropuesta.getId().equals(propuestaId)) {
             throw new SolicitudNoPermitidaException("La propuesta cambió. Revisa las condiciones actuales antes de aceptar.");
         }
+        if (!servicioTomado) {
+            throw new SolicitudNoPermitidaException(solicitud.getServicio().getEstado() == EstadoServicio.ACTIVO
+                    ? "Este servicio ya tiene un acuerdo activo con otro cliente. No se registró el acuerdo."
+                    : "Este servicio ya no está disponible. No se registró el acuerdo.");
+        }
+        boolean aceptaCliente = solicitud.getCliente().getId().equals(usuarioId);
+        // Solo la primera aceptación de la misma búsqueda genera el acuerdo, aunque llegue desde otra pestaña
+        if (aceptaCliente && !cancelar.isEmpty() && solicitudes.findAllById(cancelar).stream()
+                .anyMatch(otra -> otra.getCliente().getId().equals(usuarioId)
+                        && otra.getEstado() == EstadoSolicitud.ACTIVA)) {
+            throw new SolicitudNoPermitidaException(
+                    "Ya tienes un acuerdo activo en una de las solicitudes que marcaste. No se registró el acuerdo.");
+        }
         Instant ahora = Instant.now(reloj);
 
-        // Cambiar la solicitud a activa
+        // Cambiar la solicitud a activa; el servicio ya quedó activo al tomarlo
         solicitud.activar(ahora);
         solicitudes.save(solicitud);
-
-        // Cambiar el servicio a activo (ocupado/contratado)
         Servicio servicio = solicitud.getServicio();
-        servicio.activar();
-        servicios.save(servicio);
 
         String mensaje = "Acuerdo confirmado para «" + servicio.getTitulo() + "» entre "
                 + solicitud.getCliente().getNombre() + " y " + servicio.getOfertador().getNombre()
@@ -187,29 +211,25 @@ public class SolicitudCompraService {
         notificador.notificar(solicitud.getCliente(), solicitud, TipoNotificacion.ACUERDO_CONFIRMADO, mensaje);
         notificador.notificar(servicio.getOfertador(), solicitud, TipoNotificacion.ACUERDO_CONFIRMADO, mensaje);
 
-        for (SolicitudCompra competidora : negociacionesAbiertas) {
-            if (competidora.getId().equals(solicitud.getId())) {
-                continue;
-            }
-            if (competidora.getEstado() == EstadoSolicitud.NEGOCIANDO) {
-                competidora.cancelar(ahora);
-                solicitudes.save(competidora);
-                notificador.notificar(
-                        competidora.getCliente(),
-                        competidora,
-                        TipoNotificacion.SOLICITUD_RECHAZADA,
-                        "Tu solicitud para «" + servicio.getTitulo()
-                                + "» se canceló automáticamente porque el servicio fue contratado en otra negociación.");
+        if (aceptaCliente && !cancelar.isEmpty()) {
+            for (SolicitudCompra otra : otrasNegociacionesDe(usuarioId, solicitudId)) {
+                if (!cancelar.contains(otra.getId())) {
+                    continue;
+                }
+                otra.cancelar(ahora);
+                solicitudes.save(otra);
+                notificador.notificar(otra.getServicio().getOfertador(), otra, TipoNotificacion.SOLICITUD_RECHAZADA,
+                        solicitud.getCliente().getNombre() + " contrató otro servicio y canceló su solicitud de «"
+                                + otra.getServicio().getTitulo() + "».");
             }
         }
-        
+
         return solicitud;
     }
 
     /**
-     * COMPRA-CLI-H05: el cliente confirma la finalización del servicio contratado. Valida que
-     * exista un acuerdo activo con tarifa e intensidad horaria definidas, marca la solicitud
-     * como CERRADA y el servicio como CERRADO, conserva el historial y notifica al ofertador.
+     * COMPRA-CLI-H05: el cliente confirma la finalización del servicio contratado. Marca la
+     * solicitud como CERRADA y el servicio como CERRADO, conserva el historial y notifica al ofertador.
      */
     @Transactional
     public SolicitudCompra confirmarFinalizacion(Integer solicitudId, Integer usuarioId) {
@@ -226,10 +246,6 @@ public class SolicitudCompraService {
         Propuesta acuerdo = propuestas.findFirstBySolicitudIdOrderByNumeroRondaDesc(solicitudId)
                 .orElseThrow(() -> new IllegalStateException("No existe una propuesta acordada para esta solicitud."));
 
-        if (acuerdo.getTarifaPorHora() <= 0 || acuerdo.getIntensidadHoraria() <= 0) {
-            throw new SolicitudNoPermitidaException("El acuerdo no tiene tarifa e intensidad horaria válidas.");
-        }
-
         Instant ahora = Instant.now(reloj);
         solicitud.cerrar(ahora);
         solicitudes.save(solicitud);
@@ -241,7 +257,7 @@ public class SolicitudCompraService {
         notificador.notificar(
                 servicio.getOfertador(),
                 solicitud,
-                TipoNotificacion.ACUERDO_CONFIRMADO,
+                TipoNotificacion.SERVICIO_FINALIZADO,
                 solicitud.getCliente().getNombre() + " confirmó la finalización del servicio «"
                         + servicio.getTitulo() + "» (" + pesos(acuerdo.getTarifaPorHora()) + " por hora, "
                         + acuerdo.getIntensidadHoraria() + " horas por semana). La solicitud quedó cerrada.");
@@ -321,6 +337,13 @@ public class SolicitudCompraService {
             cerradas++;
         }
         return cerradas;
+    }
+
+    /** COMPRA-CLI-H04: the client's other requests still in negotiation, oldest first. */
+    @Transactional(readOnly = true)
+    public List<SolicitudCompra> otrasNegociacionesDe(Integer clienteId, Integer solicitudId) {
+        return solicitudes.findByClienteIdAndEstadoOrderByFechaCreacionAsc(clienteId, EstadoSolicitud.NEGOCIANDO)
+                .stream().filter(otra -> !otra.getId().equals(solicitudId)).toList();
     }
 
     @Transactional(readOnly = true)

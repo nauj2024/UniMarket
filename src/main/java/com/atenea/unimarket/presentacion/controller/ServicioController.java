@@ -7,6 +7,9 @@ import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.servlet.http.HttpServletResponse;
+
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,12 +30,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.atenea.unimarket.datos.modelo.EstadoServicio;
 import com.atenea.unimarket.negocio.OrdenServicio;
+import com.atenea.unimarket.datos.ConfiguracionTransaccionesSQLite.EscrituraSQLiteOcupadaException;
 import com.atenea.unimarket.datos.modelo.Categoria;
 import com.atenea.unimarket.datos.modelo.DiaSemana;
 import com.atenea.unimarket.datos.modelo.Servicio;
 import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.negocio.CategoriaNoEncontradaException;
 import com.atenea.unimarket.negocio.CondicionesBloqueadasException;
+import com.atenea.unimarket.negocio.ServicioDesactualizadoException;
 import com.atenea.unimarket.negocio.ServicioGuardadoService;
 import com.atenea.unimarket.negocio.ServicioService;
 import com.atenea.unimarket.negocio.UsuarioService;
@@ -115,7 +120,7 @@ public class ServicioController {
 
     @GetMapping("/servicios/nuevo")
     public String formulario(Model model) {
-        model.addAttribute("servicio", new ServicioFormulario());
+        model.addAttribute("servicio", ServicioFormulario.nuevo());
         model.addAttribute("categorias", servicios.categorias());
         return "servicio/formulario";
     }
@@ -142,7 +147,8 @@ public class ServicioController {
         }
         Servicio servicio;
         try {
-            servicio = servicios.publicar(usuarioActual(oidc).getId(), formulario.aDatos());
+            servicio = servicios.publicar(usuarioActual(oidc).getId(), formulario.aDatos(),
+                    formulario.getClavePublicacion());
         } catch (CategoriaNoEncontradaException noExiste) {
             errores.rejectValue("categoriaId", "categoria.inexistente", "Selecciona una categoría de la lista.");
             model.addAttribute("categorias", servicios.categorias());
@@ -174,7 +180,7 @@ public class ServicioController {
     @PostMapping("/servicios/{id}/editar")
     public String editar(@AuthenticationPrincipal OidcUser oidc, @PathVariable Integer id,
             @Validated @ModelAttribute("servicio") ServicioFormulario formulario, BindingResult errores,
-            RedirectAttributes redireccion, Model model) {
+            RedirectAttributes redireccion, Model model, HttpServletResponse respuesta) {
         servicioDelOfertador(id, oidc);
         if (formulario.getCategoriaId() != null && servicios.buscarCategoria(formulario.getCategoriaId()).isEmpty()) {
             errores.rejectValue("categoriaId", "categoria.inexistente", "Selecciona una categoría de la lista.");
@@ -184,13 +190,24 @@ public class ServicioController {
             return "servicio/formulario";
         }
         try {
-            servicios.editar(id, usuarioActual(oidc).getId(), formulario.aDatos());
+            servicios.editar(id, usuarioActual(oidc).getId(), formulario.getVersion(), formulario.aDatos());
         } catch (CategoriaNoEncontradaException noExiste) {
             errores.rejectValue("categoriaId", "categoria.inexistente", "Selecciona una categoría de la lista.");
             prepararEdicion(model, id);
             return "servicio/formulario";
         } catch (CondicionesBloqueadasException bloqueadas) {
             errores.reject("condiciones.bloqueadas", bloqueadas.getMessage());
+            prepararEdicion(model, id);
+            return "servicio/formulario";
+        } catch (ServicioDesactualizadoException desactualizado) {
+            return conflictoDeEdicion(model, id, respuesta);
+        } catch (PessimisticLockingFailureException | EscrituraSQLiteOcupadaException escrituraEnCurso) {
+            // SQLite refused the write because another one was in progress. Nothing was saved.
+            if (!servicioDelOfertador(id, oidc).getVersion().equals(formulario.getVersion())) {
+                return conflictoDeEdicion(model, id, respuesta);
+            }
+            respuesta.setStatus(HttpStatus.CONFLICT.value());
+            errores.reject("guardado.ocupado", "No pudimos guardar porque había otro cambio en curso. Intenta guardar de nuevo.");
             prepararEdicion(model, id);
             return "servicio/formulario";
         }
@@ -259,6 +276,14 @@ public class ServicioController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return servicio;
+    }
+
+    /** Re-renders what the offerer typed, unsaved, so they can carry it over to the saved version. */
+    private String conflictoDeEdicion(Model model, Integer id, HttpServletResponse respuesta) {
+        respuesta.setStatus(HttpStatus.CONFLICT.value());
+        model.addAttribute("conflicto", true);
+        prepararEdicion(model, id);
+        return "servicio/formulario";
     }
 
     private void prepararEdicion(Model model, Integer id) {

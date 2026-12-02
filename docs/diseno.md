@@ -79,7 +79,7 @@ El acuerdo lleva la solicitud de `NEGOCIANDO` a `ACTIVA`; la confirmación del c
 2. El controlador pasa `solicitudId` y `usuarioId` a `SolicitudCompraService`.
 3. El servicio consulta `ISolicitudCompraRepository.buscarPorId`.
 4. Invoca `solicitud.aceptarPropuesta(usuarioId)`, que valida y cambia el estado. La nota dice `ACTIVO`; el enum correcto de solicitud usa `ACTIVA`.
-5. Consulta `buscarAbiertasPorCliente(clienteId)` y cancela las demás del mismo servicio buscado.
+5. Consulta `buscarAbiertasPorCliente(clienteId)` y cancela las que el cliente marcó como del mismo servicio buscado.
 6. Guarda cada solicitud modificada, incluida la aceptada.
 7. Notifica a cliente y ofertador mediante `INotificador` y retorna acuerdo confirmado.
 
@@ -113,6 +113,7 @@ Aunque se titula "Ofertar y Editar", esta secuencia representa publicación. Las
 - `INotificador.notificar(usuarioId, mensaje)`, implementado por `NotificadorCorreo`.
 
 Para el parámetro intensidad, aplicar los permisos por rol de [CU-01](requisitos.md#cu-01-comprar--negociar-servicio). El diagrama no detalla ServicioDTO.
+`editar` recibe además la versión del servicio que cargó el formulario y se rechaza, sin guardar nada, si otro guardado la cambió; el formulario muestra el conflicto con lo escrito y un enlace a la versión guardada. Los cambios de estado por negociación no cambian la versión.
 `aceptar` recibe la propuesta que la persona vio (`propuestaId`) y se rechaza si la propuesta vigente cambió mientras tanto. `contraproponer` se rechaza si la tarifa y la intensidad quedan iguales a las de la propuesta vigente. `rechazar` lo hace solo el ofertador y cancela la solicitud sin tocar el servicio.
 
 `SolicitudCompraService.retirar(solicitudId, clienteId)` (expuesto como `retirar(solicitudId)` en `SolicitudCompraController`) lo hace solo el cliente mientras la solicitud está en negociación: la deja `CANCELADA`, notifica al ofertador y no modifica el servicio, que sigue disponible.
@@ -130,7 +131,7 @@ Basado en el [esquema, E3 p. 13](diagramas/persistencia.png). Todas las tablas t
 | `usuario` | `google_sub varchar(255) NN UNIQUE`, `nombre varchar(100) NN`, `correo_institucional varchar(150) NN UNIQUE`, `fecha_creacion timestamp NN`, `fecha_aceptacion_politica timestamp` |
 | `perfil` | `usuario_id integer NN UNIQUE`, `telefono_contacto varchar(20)`, `horarios_disponibilidad text (JSON)`, `fecha_creacion timestamp NN`, `fecha_actualizacion timestamp NN` |
 | `categoria` | `nombre varchar(100) NN UNIQUE` |
-| `servicio` | `ofertador_id integer NN`, `categoria_id integer NN`, `titulo varchar(100) NN`, `descripcion text NN`, `tarifa_por_hora integer NN`, `intensidad_horaria integer NN`, `experiencia text`, `especialidad varchar(100)`, `horarios_disponibilidad text (JSON)`, `fecha_publicacion timestamp NN`, `estado varchar(20) NN` |
+| `servicio` | `ofertador_id integer NN`, `categoria_id integer NN`, `titulo varchar(100) NN`, `descripcion text NN`, `tarifa_por_hora integer NN`, `intensidad_horaria integer NN`, `experiencia text`, `especialidad varchar(100)`, `horarios_disponibilidad text (JSON)`, `fecha_publicacion timestamp NN`, `estado varchar(20) NN`, `version integer NN`, `clave_publicacion varchar(36)`; `UNIQUE (ofertador_id, clave_publicacion)` |
 | `solicitud_compra` | `cliente_id integer NN`, `servicio_id integer NN`, `fecha_creacion timestamp NN`, `fecha_ultima_actividad timestamp`, `estado estado_solicitud NN` |
 | `propuesta` | `solicitud_id integer NN`, `autor_id integer NN`, `tarifa_por_hora integer NN`, `intensidad_horaria integer`, `numero_ronda integer NN`, `fecha_envio timestamp NN` |
 | `notificador` | `usuario_id integer NN`, `solicitud_id integer NN`, `mensaje text NN`, `leida boolean NN`, `fecha_creacion timestamp NN`, `tipo tipo_notificacion NN` |

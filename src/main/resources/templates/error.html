@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Error | UniMarket</title>
+    <link rel="stylesheet" th:href="@{/css/vendor/bootstrap-6.0.0-alpha.1/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/unimarket.css}">
+</head>
+<body>
+    <header class="navbar p-0 border-bottom app-header">
+        <div class="container app-header-inner">
+            <a class="navbar-brand m-0 app-brand" th:href="@{/}">Uni<span>Market</span></a>
+        </div>
+    </header>
+    <main class="container app-main page-narrow">
+        <section class="panel error-panel" aria-labelledby="error-title">
+            <p class="error-status" th:if="${status != null and status > 0}" th:text="|Error ${status}|">Error 500</p>
+            <th:block th:switch="${status}">
+                <th:block th:case="403">
+                    <h1 id="error-title">No pudimos autorizar esta acción</h1>
+                    <p>Si tu sesión se cerró, vuelve a iniciar sesión desde el inicio.</p>
+                </th:block>
+                <th:block th:case="404">
+                    <h1 id="error-title">No encontramos esta página</h1>
+                    <p>Revisa la dirección o vuelve al inicio.</p>
+                </th:block>
+                <th:block th:case="*">
+                    <h1 id="error-title">No pudimos completar la solicitud</h1>
+                    <p>Vuelve al inicio. Si estabas guardando cambios, verifica si se guardaron antes de volver a enviarlos.</p>
+                </th:block>
+            </th:block>
+            <a class="btn-solid theme-primary mt-3" th:href="@{/}">Volver al inicio</a>
+        </section>
+    </main>
+</body>
+</html>

@@ -15,6 +15,7 @@
         </div>
 
         <form th:action="${editando} ? @{/servicios/{id}/editar(id=${servicioId})} : @{/servicios/nuevo}" th:object="${servicio}" method="post" novalidate class="app-form">
+            <input th:unless="${editando}" type="hidden" th:field="*{clavePublicacion}">
             <div th:if="${#fields.hasErrors('*')}" role="alert" id="resumen-errores" tabindex="-1"
                  class="alert theme-danger form-errors">
                 <div>
@@ -24,6 +25,19 @@
                     </ul>
                 </div>
             </div>
+
+            <div th:if="${conflicto}" role="alert" id="conflicto-edicion" tabindex="-1"
+                 class="alert theme-danger form-errors">
+                <div>
+                    <h2>Este servicio cambió mientras lo editabas</h2>
+                    <p>Se guardaron otros cambios, por ejemplo desde otra pestaña, después de abrir este formulario. Tus cambios no se guardaron para no deshacer los anteriores.</p>
+                    <p>Abajo siguen los datos que escribiste. Copia lo que quieras conservar y
+                        <a th:href="@{/servicios/{id}/editar(id=${servicioId})}">carga la versión guardada</a>
+                        para aplicarlo de nuevo.</p>
+                </div>
+            </div>
+
+            <input th:if="${editando}" type="hidden" th:field="*{version}">
 
             <div th:if="${bloqueado}" class="alert theme-warning mb-6" role="status">
                 <p>Este servicio tiene negociaciones en curso: no puedes cambiar la tarifa ni la intensidad horaria, pero sí los demás datos.</p>

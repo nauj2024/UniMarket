@@ -9,8 +9,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 
 import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.negocio.UsuarioService;
+import com.atenea.unimarket.presentacion.controller.LoginController;
 
-@ControllerAdvice
+@ControllerAdvice(basePackageClasses = LoginController.class)
 class CuentaNavegacionAdvice {
 
     private final UsuarioService usuarios;

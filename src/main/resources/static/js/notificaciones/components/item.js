@@ -9,7 +9,8 @@ const types = {
     SOLICITUD_RECIBIDA: { title: 'Recibiste una solicitud', theme: 'info', icon: 'inbox' },
     CONTRAPROPUESTA_RECIBIDA: { title: 'Tienes una nueva contrapropuesta', theme: 'warning', icon: 'exchange' },
     ACUERDO_CONFIRMADO: { title: 'Acuerdo confirmado', theme: 'primary', icon: 'check' },
-    SOLICITUD_RECHAZADA: { title: 'Tu solicitud fue rechazada', theme: 'secondary', icon: 'close' },
+    SOLICITUD_RECHAZADA: { title: 'Negociación cancelada', theme: 'secondary', icon: 'close' },
+    SERVICIO_FINALIZADO: { title: 'Servicio finalizado', theme: 'success', icon: 'check' },
 };
 const dateFormat = new Intl.DateTimeFormat('es-CO', {
     day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota',

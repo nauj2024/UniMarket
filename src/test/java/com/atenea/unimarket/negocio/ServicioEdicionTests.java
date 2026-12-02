@@ -2,6 +2,11 @@ package com.atenea.unimarket.negocio;
 
 import java.time.LocalTime;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -65,7 +70,7 @@ class ServicioEdicionTests {
     void elOfertadorEditaTodosLosCamposSinNegociaciones() {
         List<FranjaHorario> horarios = List.of(new FranjaHorario(DiaSemana.LUNES, LocalTime.of(8, 0), LocalTime.of(10, 0)));
 
-        servicio.editar(servicioId, anaId, new DatosServicio(diseno.getId(), "  Logos  ", "Diseño de logos.",
+        servicio.editar(servicioId, anaId, version(), new DatosServicio(diseno.getId(), "  Logos  ", "Diseño de logos.",
                 30000, 6, "5 años", "Branding", horarios));
 
         Servicio guardado = servicios.findById(servicioId).orElseThrow();
@@ -83,7 +88,7 @@ class ServicioEdicionTests {
     void editarNoCambiaOfertadorEstadoNiFechaDePublicacion() {
         Servicio antes = servicios.findById(servicioId).orElseThrow();
 
-        servicio.editar(servicioId, anaId, datos(tutorias, 26000, 5));
+        servicio.editar(servicioId, anaId, version(), datos(tutorias, 26000, 5));
 
         Servicio despues = servicios.findById(servicioId).orElseThrow();
         assertThat(despues.getOfertador().getId()).isEqualTo(anaId);
@@ -93,7 +98,7 @@ class ServicioEdicionTests {
 
     @Test
     void soloElOfertadorPuedeEditar() {
-        assertThatThrownBy(() -> servicio.editar(servicioId, betoId, datos(tutorias, 1000, 1)))
+        assertThatThrownBy(() -> servicio.editar(servicioId, betoId, version(), datos(tutorias, 1000, 1)))
                 .isInstanceOf(EdicionNoPermitidaException.class);
 
         assertThat(servicios.findById(servicioId).orElseThrow().getTarifaPorHora()).isEqualTo(25000);
@@ -101,20 +106,20 @@ class ServicioEdicionTests {
 
     @Test
     void editarUnServicioInexistenteFalla() {
-        assertThatThrownBy(() -> servicio.editar(999999, anaId, datos(tutorias, 25000, 4)))
+        assertThatThrownBy(() -> servicio.editar(999999, anaId, 0, datos(tutorias, 25000, 4)))
                 .isInstanceOf(ServicioNoEncontradoException.class);
     }
 
     @Test
     void aplicaLasMismasValidacionesQuePublicar() {
-        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, datos(tutorias, 0, 4)))
+        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, version(), datos(tutorias, 0, 4)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, datos(tutorias, 25000, 169)))
+        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, version(), datos(tutorias, 25000, 169)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> servicio.editar(servicioId, anaId,
+        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, version(),
                 new DatosServicio(tutorias.getId(), " ", "Descripción", 25000, 4, null, null, List.of())))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> servicio.editar(servicioId, anaId,
+        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, version(),
                 new DatosServicio(999999, "Cálculo I", "Descripción", 25000, 4, null, null, List.of())))
                 .isInstanceOf(CategoriaNoEncontradaException.class);
     }
@@ -123,7 +128,7 @@ class ServicioEdicionTests {
     void conNegociacionesEnCursoNoSePuedeCambiarLaTarifa() {
         when(negociaciones.hayParaServicio(servicioId)).thenReturn(true);
 
-        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, datos(tutorias, 30000, 4)))
+        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, version(), datos(tutorias, 30000, 4)))
                 .isInstanceOf(CondicionesBloqueadasException.class);
 
         assertThat(servicios.findById(servicioId).orElseThrow().getTarifaPorHora()).isEqualTo(25000);
@@ -133,7 +138,7 @@ class ServicioEdicionTests {
     void conNegociacionesEnCursoNoSePuedeCambiarLaIntensidad() {
         when(negociaciones.hayParaServicio(servicioId)).thenReturn(true);
 
-        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, datos(tutorias, 25000, 8)))
+        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, version(), datos(tutorias, 25000, 8)))
                 .isInstanceOf(CondicionesBloqueadasException.class);
 
         assertThat(servicios.findById(servicioId).orElseThrow().getIntensidadHoraria()).isEqualTo(4);
@@ -143,7 +148,7 @@ class ServicioEdicionTests {
     void conNegociacionesEnCursoSePuedenCambiarLosDemasCampos() {
         when(negociaciones.hayParaServicio(servicioId)).thenReturn(true);
 
-        servicio.editar(servicioId, anaId, new DatosServicio(diseno.getId(), "Nuevo título", "Nueva descripción",
+        servicio.editar(servicioId, anaId, version(), new DatosServicio(diseno.getId(), "Nuevo título", "Nueva descripción",
                 25000, 4, "Experiencia", "Especialidad", List.of()));
 
         Servicio guardado = servicios.findById(servicioId).orElseThrow();
@@ -159,6 +164,93 @@ class ServicioEdicionTests {
         assertThat(servicio.condicionesBloqueadas(servicioId)).isFalse();
         when(negociaciones.hayParaServicio(servicioId)).thenReturn(true);
         assertThat(servicio.condicionesBloqueadas(servicioId)).isTrue();
+    }
+
+    // ---- Formularios desactualizados ----
+
+    @Test
+    void unFormularioDesactualizadoNoDeshaceElGuardadoAnterior() {
+        Integer vistaA = version();
+        Integer vistaB = version();
+
+        servicio.editar(servicioId, anaId, vistaA, new DatosServicio(tutorias.getId(), "Cálculo II",
+                "Tutorías de cálculo diferencial.", 25000, 4, null, null, List.of()));
+
+        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, vistaB, new DatosServicio(tutorias.getId(),
+                "Cálculo I", "Otra descripción.", 25000, 4, null, null, List.of())))
+                .isInstanceOf(ServicioDesactualizadoException.class);
+
+        Servicio guardado = servicios.findById(servicioId).orElseThrow();
+        assertThat(guardado.getTitulo()).isEqualTo("Cálculo II");
+        assertThat(guardado.getDescripcion()).isEqualTo("Tutorías de cálculo diferencial.");
+    }
+
+    @Test
+    void sinVersionDelFormularioNoSeGuarda() {
+        assertThatThrownBy(() -> servicio.editar(servicioId, anaId, null, datos(tutorias, 30000, 4)))
+                .isInstanceOf(ServicioDesactualizadoException.class);
+
+        assertThat(servicios.findById(servicioId).orElseThrow().getTarifaPorHora()).isEqualTo(25000);
+    }
+
+    @Test
+    void dosGuardadosSimultaneosDelMismoFormularioSoloAplicanUno() throws Exception {
+        Integer vista = version();
+        CyclicBarrier salida = new CyclicBarrier(2);
+        ExecutorService hilos = Executors.newFixedThreadPool(2);
+        try {
+            Future<Throwable> primero = hilos.submit(() -> {
+                salida.await(5, TimeUnit.SECONDS);
+                return intentarEditar(vista, "Título A", 30000);
+            });
+            Future<Throwable> segundo = hilos.submit(() -> {
+                salida.await(5, TimeUnit.SECONDS);
+                return intentarEditar(vista, "Título B", 31000);
+            });
+            List<Throwable> resultados = java.util.Arrays.asList(
+                    primero.get(10, TimeUnit.SECONDS), segundo.get(10, TimeUnit.SECONDS));
+
+            assertThat(resultados).filteredOn(java.util.Objects::isNull).hasSize(1);
+            assertThat(resultados).filteredOn(java.util.Objects::nonNull).singleElement()
+                    .isInstanceOf(ServicioDesactualizadoException.class);
+        } finally {
+            hilos.shutdownNow();
+        }
+
+        Servicio guardado = servicios.findById(servicioId).orElseThrow();
+        boolean ganoA = guardado.getTitulo().equals("Título A");
+        assertThat(guardado.getTitulo()).isIn("Título A", "Título B");
+        assertThat(guardado.getTarifaPorHora()).isEqualTo(ganoA ? 30000 : 31000);
+        assertThat(guardado.getVersion()).isEqualTo(vista + 1);
+    }
+
+    @Test
+    void unAcuerdoNoInvalidaElFormularioNiLaEdicionDeshaceElEstado() {
+        Integer vista = version();
+        Servicio contratado = servicios.findById(servicioId).orElseThrow();
+        contratado.activar();
+        servicios.save(contratado);
+
+        servicio.editar(servicioId, anaId, vista, new DatosServicio(tutorias.getId(), "Cálculo II",
+                "Tutorías de cálculo diferencial.", 25000, 4, null, null, List.of()));
+
+        Servicio guardado = servicios.findById(servicioId).orElseThrow();
+        assertThat(guardado.getTitulo()).isEqualTo("Cálculo II");
+        assertThat(guardado.getEstado()).isEqualTo(EstadoServicio.ACTIVO);
+    }
+
+    private Throwable intentarEditar(Integer vista, String titulo, int tarifa) {
+        try {
+            servicio.editar(servicioId, anaId, vista, new DatosServicio(tutorias.getId(), titulo,
+                    "Tutorías de cálculo diferencial.", tarifa, 4, null, null, List.of()));
+            return null;
+        } catch (RuntimeException fallo) {
+            return fallo;
+        }
+    }
+
+    private Integer version() {
+        return servicios.findById(servicioId).orElseThrow().getVersion();
     }
 
     private Categoria categoria(String nombre) {

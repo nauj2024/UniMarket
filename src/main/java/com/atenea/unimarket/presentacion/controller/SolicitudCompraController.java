@@ -111,6 +111,8 @@ public class SolicitudCompraController {
         model.addAttribute("propuestaVigenteId", ultimaPropuesta.getId());
         model.addAttribute("esCliente", esCliente);
         model.addAttribute("esMiTurno", esMiTurno);
+        model.addAttribute("otrasNegociaciones",
+                esCliente && esMiTurno ? solicitudes.otrasNegociacionesDe(actual.getId(), id) : List.of());
         model.addAttribute("puedeRechazar", esOfertador && solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO);
         model.addAttribute("puedeRetirar", esCliente && solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO);
         model.addAttribute("puedeFinalizar", esCliente && solicitud.getEstado() == EstadoSolicitud.ACTIVA);
@@ -169,9 +171,11 @@ public class SolicitudCompraController {
     @PostMapping("/solicitudes/{id}/aceptar")
     public String aceptar(@AuthenticationPrincipal OidcUser oidc, @PathVariable Integer id,
             @RequestParam Integer propuestaId,
+            @RequestParam(name = "cancelar", required = false) List<Integer> cancelar,
             RedirectAttributes redireccion) {
         try {
-            solicitudes.aceptar(id, usuarioActual(oidc).getId(), propuestaId);
+            solicitudes.aceptar(id, usuarioActual(oidc).getId(), propuestaId,
+                    cancelar == null ? List.of() : cancelar);
             redireccion.addFlashAttribute("mensaje", "Aceptaste la propuesta. La negociación ha finalizado y el servicio se encuentra activo.");
         } catch (SolicitudNoEncontradaException noExiste) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);

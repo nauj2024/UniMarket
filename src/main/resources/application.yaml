@@ -8,6 +8,9 @@ spring:
     driver-class-name: org.sqlite.JDBC
     hikari:
       connection-init-sql: PRAGMA foreign_keys=ON
+      # Allow a competing writer to wait for the current write transaction.
+      data-source-properties:
+        busy_timeout: 10000
   jpa:
     open-in-view: false
     database-platform: org.hibernate.community.dialect.SQLiteDialect

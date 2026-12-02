@@ -2,6 +2,7 @@ package com.atenea.unimarket.datos.modelo;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -14,8 +15,18 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.OptimisticLock;
+
+/**
+ * Edits are optimistically locked by {@link #version}. State changes from negotiations are
+ * excluded from the lock and updates only write changed columns, so an edit and an agreement
+ * never undo each other.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "servicio")
 public class Servicio {
 
@@ -65,7 +76,16 @@ public class Servicio {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
+    @OptimisticLock(excluded = true)
     private EstadoServicio estado;
+
+    @Version
+    @Column(nullable = false)
+    private Integer version;
+
+    /** Identifies the publish form submission that created this service; see {@code ServicioService.publicar}. */
+    @Column(name = "clave_publicacion", length = 36, updatable = false)
+    private String clavePublicacion;
 
     protected Servicio() {
     }
@@ -74,6 +94,14 @@ public class Servicio {
     public Servicio(Usuario ofertador, Categoria categoria, String titulo, String descripcion,
             int tarifaPorHora, int intensidadHoraria, String experiencia, String especialidad,
             List<FranjaHorario> horariosDisponibilidad, Instant fechaPublicacion) {
+        this(ofertador, categoria, titulo, descripcion, tarifaPorHora, intensidadHoraria, experiencia,
+                especialidad, horariosDisponibilidad, fechaPublicacion, null);
+    }
+
+    /** Creates a published service from the publish form submission identified by {@code clavePublicacion}. */
+    public Servicio(Usuario ofertador, Categoria categoria, String titulo, String descripcion,
+            int tarifaPorHora, int intensidadHoraria, String experiencia, String especialidad,
+            List<FranjaHorario> horariosDisponibilidad, Instant fechaPublicacion, UUID clavePublicacion) {
         validar(titulo, descripcion, tarifaPorHora, intensidadHoraria, experiencia, especialidad);
         this.ofertador = ofertador;
         this.categoria = categoria;
@@ -86,6 +114,7 @@ public class Servicio {
         this.horariosDisponibilidad = List.copyOf(horariosDisponibilidad);
         this.fechaPublicacion = fechaPublicacion;
         this.estado = EstadoServicio.DISPONIBLE;
+        this.clavePublicacion = clavePublicacion == null ? null : clavePublicacion.toString();
     }
 
     /**
@@ -188,5 +217,10 @@ public class Servicio {
 
     public EstadoServicio getEstado() {
         return estado;
+    }
+
+    /** Increments on every committed edit; a form carries the one it was loaded with. */
+    public Integer getVersion() {
+        return version;
     }
 }

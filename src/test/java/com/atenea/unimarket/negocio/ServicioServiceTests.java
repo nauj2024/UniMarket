@@ -2,6 +2,13 @@ package com.atenea.unimarket.negocio;
 
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -121,6 +128,83 @@ class ServicioServiceTests {
 
         assertThat(servicio.disponiblesEnCategoria(tutorias.getId())).extracting(Servicio::getId).containsExactly(publicado.getId());
         assertThat(servicio.disponiblesDeOfertador(anaId)).extracting(Servicio::getId).containsExactly(publicado.getId());
+    }
+
+    @Test
+    void repetirElMismoEnvioDevuelveLaPublicacionOriginal() {
+        UUID clave = UUID.randomUUID();
+
+        Servicio primero = servicio.publicar(anaId, datos(25000, 4), clave);
+        Servicio repetido = servicio.publicar(anaId, datos(25000, 4), clave);
+
+        assertThat(repetido.getId()).isEqualTo(primero.getId());
+        assertThat(servicios.count()).isEqualTo(1);
+    }
+
+    @Test
+    void formulariosDistintosPuedenPublicarServiciosIdenticos() {
+        Servicio primero = servicio.publicar(anaId, datos(25000, 4), UUID.randomUUID());
+        Servicio segundo = servicio.publicar(anaId, datos(25000, 4), UUID.randomUUID());
+        Servicio sinClave = servicio.publicar(anaId, datos(25000, 4));
+        Servicio otroSinClave = servicio.publicar(anaId, datos(25000, 4));
+
+        assertThat(List.of(primero.getId(), segundo.getId(), sinClave.getId(), otroSinClave.getId())).doesNotHaveDuplicates();
+        assertThat(servicios.count()).isEqualTo(4);
+    }
+
+    @Test
+    void laClaveDeEnvioEsPropiaDeCadaOfertador() {
+        Integer betoId = perfiles.registrar("sub-beto", "beto@unal.edu.co", "Beto", "3109876543", List.of())
+                .getUsuario().getId();
+        UUID clave = UUID.randomUUID();
+
+        Servicio deAna = servicio.publicar(anaId, datos(25000, 4), clave);
+        Servicio deBeto = servicio.publicar(betoId, datos(25000, 4), clave);
+
+        assertThat(deBeto.getId()).isNotEqualTo(deAna.getId());
+        assertThat(servicios.findById(deBeto.getId()).orElseThrow().getOfertador().getId()).isEqualTo(betoId);
+    }
+
+    @Test
+    void unEnvioFallidoNoGuardaNadaYSuReintentoPublica() {
+        UUID clave = UUID.randomUUID();
+        assertThatThrownBy(() -> servicio.publicar(anaId,
+                new DatosServicio(9999, "T", "D", 25000, 4, null, null, List.of()), clave))
+                .isInstanceOf(CategoriaNoEncontradaException.class);
+        assertThatThrownBy(() -> servicio.publicar(anaId, datos(0, 4), clave))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(servicios.count()).isZero();
+
+        Servicio publicado = servicio.publicar(anaId, datos(25000, 4), clave);
+
+        assertThat(servicio.publicar(anaId, datos(25000, 4), clave).getId()).isEqualTo(publicado.getId());
+        assertThat(servicios.count()).isEqualTo(1);
+    }
+
+    @Test
+    void reintentosSimultaneosDelMismoEnvioPublicanUnaSolaVez() throws Exception {
+        UUID clave = UUID.randomUUID();
+        int intentos = 4;
+        CountDownLatch salida = new CountDownLatch(1);
+        ExecutorService hilos = Executors.newFixedThreadPool(intentos);
+        try {
+            List<Future<Integer>> resultados = new java.util.ArrayList<>();
+            for (int i = 0; i < intentos; i++) {
+                resultados.add(hilos.submit(() -> {
+                    salida.await();
+                    return servicio.publicar(anaId, datos(25000, 4), clave).getId();
+                }));
+            }
+            salida.countDown();
+            Set<Integer> ids = new java.util.HashSet<>();
+            for (Future<Integer> resultado : resultados) {
+                ids.add(resultado.get(30, TimeUnit.SECONDS));
+            }
+            assertThat(ids).hasSize(1);
+            assertThat(servicios.count()).isEqualTo(1);
+        } finally {
+            hilos.shutdownNow();
+        }
     }
 
     @Test
