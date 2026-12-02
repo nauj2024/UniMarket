@@ -1,5 +1,7 @@
 package com.atenea.unimarket.presentacion;
 
+import java.time.Instant;
+import java.time.LocalTime;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -10,10 +12,17 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.atenea.unimarket.datos.modelo.Categoria;
+import com.atenea.unimarket.datos.modelo.DiaSemana;
+import com.atenea.unimarket.datos.modelo.FranjaHorario;
 import com.atenea.unimarket.datos.modelo.Perfil;
+import com.atenea.unimarket.datos.modelo.Servicio;
+import com.atenea.unimarket.datos.modelo.SolicitudCompra;
 import com.atenea.unimarket.datos.modelo.Usuario;
+import com.atenea.unimarket.datos.repositorio.CategoriaRepository;
 import com.atenea.unimarket.datos.repositorio.PerfilRepository;
 import com.atenea.unimarket.datos.repositorio.ServicioRepository;
+import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
 import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 import com.atenea.unimarket.negocio.PerfilService;
 
@@ -45,8 +54,15 @@ class PerfilControllerTests {
     @Autowired
     ServicioRepository servicios;
 
+    @Autowired
+    SolicitudCompraRepository solicitudes;
+
+    @Autowired
+    CategoriaRepository categorias;
+
     @BeforeEach
     void limpiar() {
+        solicitudes.deleteAll();
         servicios.deleteAll();
         perfiles.deleteAll();
         usuarios.deleteAll();
@@ -272,6 +288,115 @@ class PerfilControllerTests {
         servicio.registrar("sub-ana", "ana@unal.edu.co", "Ana", "3001234567", List.of());
         mvc.perform(get("/perfiles/999999").with(ana()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void editarPerfilPrecargaDatosActualesYEnlaceSoloEsVisibleParaElDueno() throws Exception {
+        Perfil perfilAna = servicio.registrar("sub-ana", "ana@unal.edu.co", "Ana", "3001234567",
+                List.of(new FranjaHorario(DiaSemana.LUNES, LocalTime.of(8, 0), LocalTime.of(10, 0))));
+        servicio.registrar("sub-beto", "beto@unal.edu.co", "Beto", "3109876543", List.of());
+
+        mvc.perform(get("/perfiles/" + perfilAna.getUsuario().getId()).with(ana()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/perfil/editar\"")));
+
+        mvc.perform(get("/perfiles/" + perfilAna.getUsuario().getId()).with(como("sub-beto", "beto@unal.edu.co")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("href=\"/perfil/editar\""))));
+
+        mvc.perform(get("/perfil/editar").with(ana()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"Ana\"")))
+                .andExpect(content().string(containsString("value=\"3001234567\"")))
+                .andExpect(content().string(containsString("value=\"ana@unal.edu.co\" readonly")))
+                .andExpect(content().string(containsString("Guardar cambios")))
+                .andExpect(content().string(not(containsString("aceptaPolitica"))));
+    }
+
+    @Test
+    void editarPerfilBloqueaCamposObligatoriosVaciosYConservaLosAnteriores() throws Exception {
+        Perfil perfilAna = servicio.registrar("sub-ana", "ana@unal.edu.co", "Ana", "3001234567", List.of());
+
+        mvc.perform(post("/perfil/editar").with(ana()).with(csrf())
+                        .param("nombre", " ")
+                        .param("telefonoContacto", ""))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("role=\"alert\"")))
+                .andExpect(content().string(containsString("Ingresa tu nombre.")))
+                .andExpect(content().string(containsString("Ingresa un teléfono de contacto.")));
+
+        Perfil guardado = perfiles.findByUsuarioId(perfilAna.getUsuario().getId()).orElseThrow();
+        assertThat(guardado.getUsuario().getNombre()).isEqualTo("Ana");
+        assertThat(guardado.getTelefonoContacto()).isEqualTo("3001234567");
+    }
+
+    @Test
+    void editarPerfilGuardaCambiosYLosReflejaEnElPerfil() throws Exception {
+        Perfil perfilAna = servicio.registrar("sub-ana", "ana@unal.edu.co", "Ana", "3001234567", List.of());
+
+        mvc.perform(post("/perfil/editar").with(ana()).with(csrf())
+                        .param("nombre", "Ana Editada")
+                        .param("telefonoContacto", "3109876543")
+                        .param("franjas[0].dia", "JUEVES")
+                        .param("franjas[0].inicio", "14:00")
+                        .param("franjas[0].fin", "16:00"))
+                .andExpect(redirectedUrl("/perfiles/" + perfilAna.getUsuario().getId()))
+                .andExpect(flash().attribute("mensaje", "Tu perfil fue actualizado."));
+
+        mvc.perform(get("/perfiles/" + perfilAna.getUsuario().getId()).with(ana()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ana Editada")))
+                .andExpect(content().string(containsString("3109876543")))
+                .andExpect(content().string(containsString("Jueves")));
+    }
+
+    @Test
+    void editarDisponibilidadConServicioActivoMuestraAlertaYAlConfirmarConservaElAcuerdo() throws Exception {
+        List<FranjaHorario> iniciales = List.of(
+                new FranjaHorario(DiaSemana.LUNES, LocalTime.of(8, 0), LocalTime.of(10, 0)));
+        Perfil perfilAna = servicio.registrar("sub-ana", "ana@unal.edu.co", "Ana", "3001234567", iniciales);
+        Perfil perfilBeto = servicio.registrar("sub-beto", "beto@unal.edu.co", "Beto", "3101112233", List.of());
+
+        Categoria categoria = categorias.findAll().getFirst();
+        Servicio servicioActivo = servicios.saveAndFlush(new Servicio(
+                perfilAna.getUsuario(), categoria, "Tutoría Álgebra", "Clases", 25000, 2,
+                null, null, iniciales, Instant.now(), java.util.UUID.randomUUID()));
+        servicioActivo.activar();
+        servicios.saveAndFlush(servicioActivo);
+
+        SolicitudCompra solicitud = new SolicitudCompra(perfilBeto.getUsuario(), servicioActivo, Instant.now());
+        solicitud.activar(Instant.now());
+        solicitudes.saveAndFlush(solicitud);
+
+        // Primer intento sin confirmar: muestra alerta y no actualiza aún
+        mvc.perform(post("/perfil/editar").with(ana()).with(csrf())
+                        .param("nombre", "Ana")
+                        .param("telefonoContacto", "3001234567")
+                        .param("franjas[0].dia", "VIERNES")
+                        .param("franjas[0].inicio", "10:00")
+                        .param("franjas[0].fin", "12:00"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Confirma el cambio de disponibilidad")))
+                .andExpect(content().string(containsString("confirmarCambioDisponibilidad")));
+
+        assertThat(perfiles.findByUsuarioId(perfilAna.getUsuario().getId()).orElseThrow().getHorariosDisponibilidad())
+                .isEqualTo(iniciales);
+
+        // Segundo intento confirmando: actualiza el perfil y conserva los horarios del servicio activo
+        mvc.perform(post("/perfil/editar").with(ana()).with(csrf())
+                        .param("nombre", "Ana")
+                        .param("telefonoContacto", "3001234567")
+                        .param("franjas[0].dia", "VIERNES")
+                        .param("franjas[0].inicio", "10:00")
+                        .param("franjas[0].fin", "12:00")
+                        .param("confirmarCambioDisponibilidad", "true"))
+                .andExpect(redirectedUrl("/perfiles/" + perfilAna.getUsuario().getId()))
+                .andExpect(flash().attribute("mensaje", "Tu perfil fue actualizado."));
+
+        assertThat(perfiles.findByUsuarioId(perfilAna.getUsuario().getId()).orElseThrow().getHorariosDisponibilidad())
+                .containsExactly(new FranjaHorario(DiaSemana.VIERNES, LocalTime.of(10, 0), LocalTime.of(12, 0)));
+        assertThat(servicios.findById(servicioActivo.getId()).orElseThrow().getHorariosDisponibilidad())
+                .isEqualTo(iniciales);
     }
 
     private RequestPostProcessor ana() {

@@ -70,4 +70,8 @@ public class Usuario {
     public void aceptarPoliticaDatos(Instant fecha) {
         this.fechaAceptacionPolitica = fecha;
     }
+
+    public void actualizarNombre(String nombre) {
+        this.nombre = nombre;
+    }
 }
