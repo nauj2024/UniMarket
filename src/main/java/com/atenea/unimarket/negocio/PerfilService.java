@@ -16,6 +16,7 @@ import com.atenea.unimarket.datos.modelo.FranjaHorario;
 import com.atenea.unimarket.datos.modelo.Perfil;
 import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.datos.repositorio.PerfilRepository;
+import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
 import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 
 @Service
@@ -27,19 +28,25 @@ public class PerfilService {
 
     private final PerfilRepository perfiles;
     private final UsuarioRepository usuarios;
+    private final SolicitudCompraRepository solicitudes;
     private final Clock reloj;
     private final TransactionTemplate transaccion;
 
-    public PerfilService(PerfilRepository perfiles, UsuarioRepository usuarios, Clock reloj,
-            PlatformTransactionManager transacciones) {
+    public PerfilService(PerfilRepository perfiles, UsuarioRepository usuarios,
+            SolicitudCompraRepository solicitudes, Clock reloj, PlatformTransactionManager transacciones) {
         this.perfiles = perfiles;
         this.usuarios = usuarios;
+        this.solicitudes = solicitudes;
         this.reloj = reloj;
         this.transaccion = new TransactionTemplate(transacciones);
     }
 
     public Optional<Perfil> buscarPorUsuarioId(Integer usuarioId) {
         return perfiles.findByUsuarioId(usuarioId);
+    }
+
+    public boolean tieneServiciosActivos(Integer usuarioId) {
+        return solicitudes.tieneServiciosActivos(usuarioId);
     }
 
     /**
@@ -76,6 +83,32 @@ public class PerfilService {
             }
             throw fallo;
         }
+    }
+
+    /**
+     * Updates an existing profile and its user display name. If the availability slots change while
+     * the user has at least one active service agreement, explicit confirmation is required so the
+     * user is alerted beforehand; agreed schedules on active services are never altered.
+     */
+    public Perfil actualizar(Integer usuarioId, String nombre, String telefonoContacto,
+            List<FranjaHorario> horarios, boolean confirmarCambioDisponibilidad) {
+        String nombreLimpio = normalizarNombre(nombre);
+        String telefono = normalizarTelefono(telefonoContacto);
+        List<FranjaHorario> horariosLimpios = horarios == null ? List.of() : List.copyOf(horarios);
+        Instant ahora = Instant.now(reloj);
+        return transaccion.execute(estado -> {
+            Perfil perfil = perfiles.findByUsuarioId(usuarioId)
+                    .orElseThrow(() -> new IllegalStateException("El perfil no existe."));
+            if (!perfil.getHorariosDisponibilidad().equals(horariosLimpios)
+                    && solicitudes.tieneServiciosActivos(usuarioId)
+                    && !confirmarCambioDisponibilidad) {
+                throw new CambioDisponibilidadRequiereConfirmacionException();
+            }
+            perfil.getUsuario().actualizarNombre(nombreLimpio);
+            perfil.actualizar(telefono, horariosLimpios, ahora);
+            usuarios.save(perfil.getUsuario());
+            return perfiles.saveAndFlush(perfil);
+        });
     }
 
     static String normalizarNombre(String nombre) {

@@ -17,12 +17,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.atenea.unimarket.datos.modelo.Categoria;
 import com.atenea.unimarket.datos.modelo.DiaSemana;
 import com.atenea.unimarket.datos.modelo.FranjaHorario;
 import com.atenea.unimarket.datos.modelo.Perfil;
+import com.atenea.unimarket.datos.modelo.Servicio;
+import com.atenea.unimarket.datos.modelo.SolicitudCompra;
 import com.atenea.unimarket.datos.modelo.Usuario;
+import com.atenea.unimarket.datos.repositorio.CategoriaRepository;
 import com.atenea.unimarket.datos.repositorio.PerfilRepository;
 import com.atenea.unimarket.datos.repositorio.ServicioRepository;
+import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
 import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,6 +46,12 @@ class PerfilServiceTests {
     ServicioRepository servicios;
 
     @Autowired
+    SolicitudCompraRepository solicitudes;
+
+    @Autowired
+    CategoriaRepository categorias;
+
+    @Autowired
     UsuarioRepository usuarios;
 
     @Autowired
@@ -48,6 +59,7 @@ class PerfilServiceTests {
 
     @BeforeEach
     void limpiar() {
+        solicitudes.deleteAll();
         servicios.deleteAll();
         perfiles.deleteAll();
         usuarios.deleteAll();
@@ -181,5 +193,68 @@ class PerfilServiceTests {
     void rechazaTelefonosInvalidos(String telefono) {
         assertThatThrownBy(() -> PerfilService.normalizarTelefono(telefono))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void actualizarGuardaCambiosYRegistraFechaActualizacion() {
+        List<FranjaHorario> iniciales = List.of(
+                new FranjaHorario(DiaSemana.LUNES, LocalTime.of(8, 0), LocalTime.of(10, 0)));
+        Perfil creado = servicio.registrar("sub-ana", "ana@unal.edu.co", "Ana", "3001234567", iniciales);
+
+        List<FranjaHorario> nuevas = List.of(
+                new FranjaHorario(DiaSemana.MIERCOLES, LocalTime.of(14, 0), LocalTime.of(16, 0)));
+        Perfil actualizado = servicio.actualizar(
+                creado.getUsuario().getId(), "Ana María", "+57 310 987 6543", nuevas, false);
+
+        assertThat(actualizado.getUsuario().getNombre()).isEqualTo("Ana María");
+        assertThat(actualizado.getTelefonoContacto()).isEqualTo("3109876543");
+        assertThat(actualizado.getHorariosDisponibilidad()).isEqualTo(nuevas);
+        assertThat(actualizado.getFechaActualizacion())
+                .isAfterOrEqualTo(creado.getFechaActualizacion().truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
+        assertThat(actualizado.getFechaCreacion())
+                .isEqualTo(creado.getFechaCreacion().truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
+    }
+
+    @Test
+    void cambiarDisponibilidadConServicioActivoExigeConfirmacionYConservaElAcuerdo() {
+        List<FranjaHorario> iniciales = List.of(
+                new FranjaHorario(DiaSemana.LUNES, LocalTime.of(8, 0), LocalTime.of(10, 0)));
+        Perfil perfilAna = servicio.registrar("sub-ana", "ana@unal.edu.co", "Ana", "3001234567", iniciales);
+        Perfil perfilBeto = servicio.registrar("sub-beto", "beto@unal.edu.co", "Beto", "3101112233", List.of());
+
+        Categoria categoria = categorias.findAll().getFirst();
+        Servicio servicioActivo = servicios.saveAndFlush(new Servicio(
+                perfilAna.getUsuario(), categoria, "Tutoría Cálculo", "Clases", 30000, 2,
+                null, null, iniciales, java.time.Instant.now(), java.util.UUID.randomUUID()));
+        servicioActivo.activar();
+        servicios.saveAndFlush(servicioActivo);
+
+        SolicitudCompra solicitud = new SolicitudCompra(perfilBeto.getUsuario(), servicioActivo, java.time.Instant.now());
+        solicitud.activar(java.time.Instant.now());
+        solicitud = solicitudes.saveAndFlush(solicitud);
+
+        List<FranjaHorario> nuevas = List.of(
+                new FranjaHorario(DiaSemana.VIERNES, LocalTime.of(15, 0), LocalTime.of(17, 0)));
+
+        // Sin confirmación: bloquea el cambio de disponibilidad
+        assertThatThrownBy(() -> servicio.actualizar(
+                perfilAna.getUsuario().getId(), "Ana", "3001234567", nuevas, false))
+                .isInstanceOf(CambioDisponibilidadRequiereConfirmacionException.class);
+        assertThat(perfiles.findByUsuarioId(perfilAna.getUsuario().getId()).orElseThrow().getHorariosDisponibilidad())
+                .isEqualTo(iniciales);
+
+        // Si no cambia disponibilidad, puede actualizar otros datos sin confirmar
+        Perfil sinCambioHorario = servicio.actualizar(
+                perfilAna.getUsuario().getId(), "Ana Actualizada", "3001234567", iniciales, false);
+        assertThat(sinCambioHorario.getUsuario().getNombre()).isEqualTo("Ana Actualizada");
+
+        // Con confirmación: actualiza el perfil y conserva los horarios del servicio activo
+        Perfil confirmado = servicio.actualizar(
+                perfilAna.getUsuario().getId(), "Ana Actualizada", "3001234567", nuevas, true);
+        assertThat(confirmado.getHorariosDisponibilidad()).isEqualTo(nuevas);
+        assertThat(servicios.findById(servicioActivo.getId()).orElseThrow().getHorariosDisponibilidad())
+                .isEqualTo(iniciales);
+        assertThat(solicitudes.findById(solicitud.getId()).orElseThrow().getEstado())
+                .isEqualTo(com.atenea.unimarket.datos.modelo.EstadoSolicitud.ACTIVA);
     }
 }

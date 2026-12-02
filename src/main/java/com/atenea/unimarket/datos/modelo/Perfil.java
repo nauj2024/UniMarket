@@ -72,4 +72,10 @@ public class Perfil {
     public Instant getFechaActualizacion() {
         return fechaActualizacion;
     }
+
+    public void actualizar(String telefonoContacto, List<FranjaHorario> horariosDisponibilidad, Instant ahora) {
+        this.telefonoContacto = telefonoContacto;
+        this.horariosDisponibilidad = List.copyOf(horariosDisponibilidad);
+        this.fechaActualizacion = ahora;
+    }
 }

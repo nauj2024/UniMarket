@@ -3,20 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Completar perfil | UniMarket</title>
+    <title th:text="${editando} ? 'Editar perfil | UniMarket' : 'Completar perfil | UniMarket'">Completar perfil | UniMarket</title>
     <link th:replace="~{fragmentos/bootstrap :: styles}">
 </head>
 <body>
-<header th:replace="~{fragmentos/encabezado :: encabezado('registro')}"></header>
+<header th:replace="~{fragmentos/encabezado :: encabezado(${editando} ? 'perfil' : 'registro')}"></header>
 <main class="container app-main">
     <div class="page-narrow">
         <div class="page-head">
-            <h1>Completa tu perfil</h1>
-            <p>Para usar UniMarket necesitas completar tu perfil. Tu cuenta se crea al guardarlo.</p>
+            <h1 th:text="${editando} ? 'Edita tu perfil' : 'Completa tu perfil'">Completa tu perfil</h1>
+            <p th:if="${editando}">Actualiza tus datos de contacto y disponibilidad. Los cambios en disponibilidad solo aplican a futuras negociaciones.</p>
+            <p th:unless="${editando}">Para usar UniMarket necesitas completar tu perfil. Tu cuenta se crea al guardarlo.</p>
             <p>Los campos marcados con <abbr title="obligatorio">*</abbr> son obligatorios.</p>
         </div>
 
-        <form th:action="@{/perfil/nuevo}" th:object="${perfil}" method="post" novalidate class="app-form">
+        <form th:action="${editando} ? @{/perfil/editar} : @{/perfil/nuevo}" th:object="${perfil}" method="post" novalidate class="app-form">
             <div th:if="${#fields.hasErrors('*')}" role="alert" id="resumen-errores" tabindex="-1"
                  class="alert theme-danger form-errors">
                 <div>
@@ -24,6 +25,23 @@
                     <ul>
                         <li th:each="error : ${#fields.allErrors()}" th:text="${error}">Error</li>
                     </ul>
+                </div>
+            </div>
+
+            <div th:if="${editando == true and tieneServiciosActivos == true and requiereConfirmacionDisponibilidad != true}"
+                 class="alert theme-warning mb-6" role="status">
+                <p>Tienes un servicio activo con horario acordado. Si cambias tu disponibilidad, se aplicará solo a futuras negociaciones y se conservarán los horarios ya acordados.</p>
+            </div>
+
+            <div th:if="${requiereConfirmacionDisponibilidad}" role="alert" id="alerta-disponibilidad" tabindex="-1"
+                 class="alert theme-warning form-errors">
+                <div>
+                    <h2>Confirma el cambio de disponibilidad</h2>
+                    <p>Tienes un servicio activo con horario acordado. Este cambio se aplicará únicamente a futuras negociaciones y conservará los horarios ya acordados.</p>
+                    <div class="form-field form-check-field mb-0">
+                        <input type="checkbox" id="confirmarCambioDisponibilidad" name="confirmarCambioDisponibilidad" value="true">
+                        <label for="confirmarCambioDisponibilidad">Entiendo y confirmo actualizar mi disponibilidad para futuras negociaciones</label>
+                    </div>
                 </div>
             </div>
 
@@ -66,7 +84,7 @@
 
             <fieldset th:replace="~{fragmentos/franjas :: franjas(ayuda='Franjas semanales en las que puedes ofrecer o recibir servicios.')}"></fieldset>
 
-            <fieldset class="form-section">
+            <fieldset th:unless="${editando}" class="form-section">
                 <legend>Tratamiento de datos personales</legend>
                 <div class="form-field form-check-field">
                     <input type="checkbox" th:field="*{aceptaPolitica}" id="aceptaPolitica" required
@@ -82,7 +100,9 @@
             </fieldset>
 
             <div class="form-actions">
-                <button type="submit" class="btn-solid theme-primary btn-lg">Guardar perfil</button>
+                <button type="submit" class="btn-solid theme-primary btn-lg"
+                        th:text="${editando} ? 'Guardar cambios' : 'Guardar perfil'">Guardar perfil</button>
+                <a th:if="${editando}" th:href="@{/perfil}" class="btn-outline theme-primary btn-lg">Cancelar</a>
             </div>
         </form>
     </div>

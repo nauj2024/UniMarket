@@ -23,6 +23,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.atenea.unimarket.datos.modelo.DiaSemana;
 import com.atenea.unimarket.datos.modelo.Perfil;
 import com.atenea.unimarket.datos.modelo.Usuario;
+import com.atenea.unimarket.negocio.CambioDisponibilidadRequiereConfirmacionException;
 import com.atenea.unimarket.negocio.PerfilService;
 import com.atenea.unimarket.negocio.PerfilYaExisteException;
 import com.atenea.unimarket.negocio.ServicioService;
@@ -84,8 +85,8 @@ public class PerfilController {
 
     @PostMapping("/perfil/nuevo")
     public String registrar(@AuthenticationPrincipal OidcUser oidc,
-            @Validated @ModelAttribute("perfil") PerfilFormulario formulario, BindingResult errores,
-            RedirectAttributes redireccion, Model model) {
+            @Validated(PerfilFormulario.Registro.class) @ModelAttribute("perfil") PerfilFormulario formulario,
+            BindingResult errores, RedirectAttributes redireccion, Model model) {
         if (usuarios.estaRegistrado(oidc.getSubject())) {
             return "redirect:/perfil";
         }
@@ -102,6 +103,54 @@ public class PerfilController {
         }
         redireccion.addFlashAttribute("mensaje", "Tu perfil fue creado.");
         return "redirect:/perfiles/" + perfil.getUsuario().getId();
+    }
+
+    @GetMapping("/perfil/editar")
+    public String formularioEditar(@AuthenticationPrincipal OidcUser oidc, Model model) {
+        Usuario usuario = usuarioActual(oidc);
+        Perfil perfil = perfiles.buscarPorUsuarioId(usuario.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        model.addAttribute("perfil", PerfilFormulario.desde(perfil));
+        prepararModeloEdicion(model, usuario);
+        return "perfil/formulario";
+    }
+
+    @PostMapping(path = "/perfil/editar", params = {"accion"})
+    public String editarFranjasAlEditar(@AuthenticationPrincipal OidcUser oidc,
+            @ModelAttribute("perfil") PerfilFormulario formulario, BindingResult erroresDeConversion,
+            @RequestParam String accion, Model model) {
+        Usuario usuario = usuarioActual(oidc);
+        FranjaFormulario.aplicarAccion(formulario.getFranjas(), accion);
+        prepararModeloEdicion(model, usuario);
+        return "perfil/formulario";
+    }
+
+    @PostMapping("/perfil/editar")
+    public String actualizar(@AuthenticationPrincipal OidcUser oidc,
+            @Validated @ModelAttribute("perfil") PerfilFormulario formulario, BindingResult errores,
+            @RequestParam(defaultValue = "false") boolean confirmarCambioDisponibilidad,
+            RedirectAttributes redireccion, Model model) {
+        Usuario usuario = usuarioActual(oidc);
+        if (errores.hasErrors()) {
+            prepararModeloEdicion(model, usuario);
+            return "perfil/formulario";
+        }
+        try {
+            perfiles.actualizar(usuario.getId(), formulario.getNombre(), formulario.getTelefonoContacto(),
+                    formulario.horarios(), confirmarCambioDisponibilidad);
+        } catch (CambioDisponibilidadRequiereConfirmacionException alerta) {
+            prepararModeloEdicion(model, usuario);
+            model.addAttribute("requiereConfirmacionDisponibilidad", true);
+            return "perfil/formulario";
+        }
+        redireccion.addFlashAttribute("mensaje", "Tu perfil fue actualizado.");
+        return "redirect:/perfiles/" + usuario.getId();
+    }
+
+    private void prepararModeloEdicion(Model model, Usuario usuario) {
+        model.addAttribute("editando", true);
+        model.addAttribute("correo", usuario.getCorreoInstitucional());
+        model.addAttribute("tieneServiciosActivos", perfiles.tieneServiciosActivos(usuario.getId()));
     }
 
     @GetMapping("/perfiles/{usuarioId}")

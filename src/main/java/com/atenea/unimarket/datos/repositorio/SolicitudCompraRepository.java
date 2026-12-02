@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import com.atenea.unimarket.datos.modelo.EstadoSolicitud;
 import com.atenea.unimarket.datos.modelo.SolicitudCompra;
@@ -13,6 +14,13 @@ public interface SolicitudCompraRepository extends JpaRepository<SolicitudCompra
     boolean existsByServicioIdAndEstadoIn(Integer servicioId, Collection<EstadoSolicitud> estados);
 
     boolean existsByClienteIdAndServicioIdAndEstado(Integer clienteId, Integer servicioId, EstadoSolicitud estado);
+
+    @Query("""
+            select count(s) > 0 from SolicitudCompra s
+            where s.estado = com.atenea.unimarket.datos.modelo.EstadoSolicitud.ACTIVA
+              and (s.servicio.ofertador.id = :usuarioId or s.cliente.id = :usuarioId)
+            """)
+    boolean tieneServiciosActivos(Integer usuarioId);
 
     List<SolicitudCompra> findByEstado(EstadoSolicitud estado);
 
