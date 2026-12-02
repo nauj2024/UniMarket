@@ -18,6 +18,10 @@
         <p th:text="${aviso}">Este servicio ya no está disponible.</p>
         <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
     </div>
+    <div th:if="${error}" class="alert theme-danger mb-6" role="alert">
+        <p th:text="${error}">No se pudo guardar el servicio.</p>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
+    </div>
     <div id="catalogo" th:data-api="@{/api/servicios}" th:data-url="@{/servicios}"></div>
     <script type="application/json" id="catalogo-inicial" th:inline="javascript">[[${catalogoInicial}]]</script>
     <noscript><p class="panel">Activa JavaScript para buscar y explorar los servicios.</p></noscript>

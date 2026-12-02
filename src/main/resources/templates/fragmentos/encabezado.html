@@ -69,6 +69,9 @@
                 <a class="menu-item" th:href="@{/perfil}" th:attr="aria-current=${seccion == 'perfil'} ? 'page' : null">
                     <svg th:replace="~{fragmentos/iconos :: icono('perfil')}"></svg>Mi perfil
                 </a>
+                <a class="menu-item" th:href="@{/guardados}" th:attr="aria-current=${seccion == 'guardados'} ? 'page' : null">
+                    Mis guardados
+                </a>
                 <a class="menu-item" th:href="@{/politica-datos}"
                    th:attr="aria-current=${seccion == 'politica'} ? 'page' : null">Política de datos</a>
                 <form th:action="@{/logout}" method="post" class="m-0">
