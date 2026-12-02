@@ -1,10 +1,15 @@
 package com.atenea.unimarket.negocio;
 
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.springframework.dao.DataAccessException;
 
@@ -32,6 +37,15 @@ import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 
 @Service
 public class ServicioService {
+
+    private static final List<EstadoServicio> ESTADOS_OFERTA_VIGENTE =
+            List.of(EstadoServicio.DISPONIBLE, EstadoServicio.ACTIVO);
+    private static final double UMBRAL_SIMILITUD_TITULO = 0.65;
+    private static final Set<String> CONECTORES_TITULO = Set.of(
+            "de", "del", "la", "el", "los", "las", "en", "para", "por", "con", "y", "o", "un", "una");
+    private static final Pattern DIACRITICOS = Pattern.compile("\\p{M}+");
+    private static final Pattern NO_ALFANUMERICO = Pattern.compile("[^a-z0-9\\s]");
+    private static final Pattern ESPACIOS = Pattern.compile("\\s+");
 
     private final ServicioRepository servicios;
     private final UsuarioRepository usuarios;
@@ -200,6 +214,32 @@ public class ServicioService {
         return criterios;
     }
 
+    /** Busca el servicio ya creado por un envío previo de este mismo formulario, si existe. */
+    @Transactional(readOnly = true)
+    public Optional<Servicio> buscarPorClavePublicacion(Integer ofertadorId, UUID clave) {
+        if (ofertadorId == null || clave == null) {
+            return Optional.empty();
+        }
+        return servicios.findByOfertadorIdAndClavePublicacion(ofertadorId, clave.toString());
+    }
+
+    /** Busca el servicio vigente más reciente del mismo ofertador y categoría con título muy similar. */
+    @Transactional(readOnly = true)
+    public Optional<Servicio> buscarSimilar(Integer ofertadorId, DatosServicio datos) {
+        if (ofertadorId == null || datos == null || datos.categoriaId() == null) {
+            return Optional.empty();
+        }
+        String tituloNuevo = opcional(datos.titulo());
+        if (tituloNuevo == null) {
+            return Optional.empty();
+        }
+        return servicios.findByOfertadorIdAndCategoriaIdAndEstadoInOrderByFechaPublicacionDescIdDesc(
+                        ofertadorId, datos.categoriaId(), ESTADOS_OFERTA_VIGENTE)
+                .stream()
+                .filter(existente -> sonTitulosMuySimilares(existente.getTitulo(), tituloNuevo))
+                .findFirst();
+    }
+
     /** Los caracteres comodín del usuario se buscan literalmente. */
     private static String escaparLike(String valor) {
         return valor.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
@@ -218,6 +258,48 @@ public class ServicioService {
             throw new IllegalArgumentException("Falta " + campo + ".");
         }
         return valor;
+    }
+
+    private static boolean sonTitulosMuySimilares(String tituloA, String tituloB) {
+        String normA = normalizarTexto(tituloA);
+        String normB = normalizarTexto(tituloB);
+        if (normA.isEmpty() || normB.isEmpty()) {
+            return false;
+        }
+        if (normA.equals(normB)) {
+            return true;
+        }
+        Set<String> tokensA = extraerTokens(normA);
+        Set<String> tokensB = extraerTokens(normB);
+        if (tokensA.isEmpty() || tokensB.isEmpty()) {
+            return false;
+        }
+        long comunes = tokensA.stream().filter(tokensB::contains).count();
+        int union = tokensA.size() + tokensB.size() - (int) comunes;
+        return union > 0 && ((double) comunes / union) >= UMBRAL_SIMILITUD_TITULO;
+    }
+
+    private static String normalizarTexto(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        String sinTildes = DIACRITICOS.matcher(Normalizer.normalize(texto, Normalizer.Form.NFD)).replaceAll("");
+        String limpio = NO_ALFANUMERICO.matcher(sinTildes.toLowerCase(Locale.ROOT)).replaceAll(" ");
+        return ESPACIOS.matcher(limpio).replaceAll(" ").strip();
+    }
+
+    private static Set<String> extraerTokens(String normalizado) {
+        Set<String> tokens = new HashSet<>();
+        for (String palabra : normalizado.split(" ")) {
+            if (palabra.isEmpty() || CONECTORES_TITULO.contains(palabra)) {
+                continue;
+            }
+            if (palabra.length() > 3 && palabra.endsWith("s")) {
+                palabra = palabra.substring(0, palabra.length() - 1);
+            }
+            tokens.add(palabra);
+        }
+        return tokens;
     }
 
     private static String opcional(String valor) {

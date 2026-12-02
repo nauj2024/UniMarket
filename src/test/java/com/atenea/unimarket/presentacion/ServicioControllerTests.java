@@ -141,10 +141,11 @@ class ServicioControllerTests {
                 .andReturn().getResponse().getContentAsString());
         assertThat(primera).isNotEqualTo(segunda);
 
-        for (String clave : List.of(primera, segunda)) {
-            mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()), "clavePublicacion", clave))
-                    .andExpect(status().is3xxRedirection());
-        }
+        mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()), "clavePublicacion", primera))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()),
+                        "clavePublicacion", segunda, "confirmarDuplicado", "true"))
+                .andExpect(status().is3xxRedirection());
 
         assertThat(servicios.count()).isEqualTo(2);
     }
@@ -542,6 +543,106 @@ class ServicioControllerTests {
                 .andExpect(content().string(not(containsString("Ver contacto del ofertador"))))
                 .andExpect(content().string(containsString("/servicios/" + id + "/chat")))
                 .andExpect(content().string(containsString("Ver perfil del ofertador")));
+    }
+
+    // ---- Advertir publicación duplicada (OFERTA-OFE-H03) ----
+
+    @Test
+    void publicarSimilarMuestraAdvertenciaSinCrearDuplicadoYPermiteEditar() throws Exception {
+        Integer existenteId = publicarDeAna();
+
+        mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()),
+                        "titulo", "cálculo i", "tarifaPorHora", "32000"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"aviso-duplicado\"")))
+                .andExpect(content().string(containsString("Posible publicación duplicada")))
+                .andExpect(content().string(containsString("name=\"confirmarDuplicado\" value=\"true\"")))
+                .andExpect(content().string(containsString("/servicios/" + existenteId + "/editar")))
+                .andExpect(content().string(containsString("value=\"32000\"")));
+
+        assertThat(servicios.count()).isEqualTo(1);
+
+        mvc.perform(get("/servicios/" + existenteId + "/editar").with(ana()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"C&aacute;lculo I\"")))
+                .andExpect(content().string(containsString("value=\"25000\"")))
+                .andExpect(content().string(containsString("Guardar cambios")));
+    }
+
+    @Test
+    void continuarDesdeAdvertenciaConDatosValidosPublicaElNuevoServicio() throws Exception {
+        publicarDeAna();
+
+        mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()),
+                        "tarifaPorHora", "32000", "confirmarDuplicado", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("mensaje", "Tu servicio fue publicado."));
+
+        assertThat(servicios.count()).isEqualTo(2);
+    }
+
+    @Test
+    void continuarDesdeAdvertenciaConDatosInvalidosAplicaValidacionesYNoPublica() throws Exception {
+        publicarDeAna();
+
+        mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()),
+                        "tarifaPorHora", "0", "confirmarDuplicado", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("La tarifa por hora debe ser mayor que cero.")))
+                .andExpect(content().string(not(containsString("id=\"aviso-duplicado\""))));
+
+        assertThat(servicios.count()).isEqualTo(1);
+    }
+
+    @Test
+    void publicarServicioDistintoNoMuestraAdvertenciaDeDuplicado() throws Exception {
+        publicarDeAna();
+
+        mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()), "titulo", "Cálculo II"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("mensaje", "Tu servicio fue publicado."));
+
+        assertThat(servicios.count()).isEqualTo(2);
+    }
+
+    @Test
+    void editarServicioSimilarNoDisparaAdvertenciaDeDuplicado() throws Exception {
+        publicarDeAna();
+        Integer segundoId = publicarCon("Álgebra lineal", tutoriasId, 28000);
+
+        mvc.perform(valido(post("/servicios/" + segundoId + "/editar").with(ana()).with(csrf())))
+                .andExpect(redirectedUrl("/servicios/" + segundoId))
+                .andExpect(flash().attribute("mensaje", "Tu servicio fue actualizado."));
+
+        assertThat(servicios.findById(segundoId).orElseThrow().getTitulo()).isEqualTo("Cálculo I");
+    }
+
+    @Test
+    void confirmarDuplicadoSinTokenCsrfEsRechazado() throws Exception {
+        publicarDeAna();
+
+        mvc.perform(valido(post("/servicios/nuevo").with(ana()), "confirmarDuplicado", "true"))
+                .andExpect(status().isForbidden());
+
+        assertThat(servicios.count()).isEqualTo(1);
+    }
+
+    @Test
+    void reenviarUnFormularioYaPublicadoRedirigeAlServicioSinMostrarLaAdvertencia() throws Exception {
+        String clave = clavePublicacion(mvc.perform(get("/servicios/nuevo").with(ana()))
+                .andReturn().getResponse().getContentAsString());
+
+        String destino = mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()),
+                        "clavePublicacion", clave))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+
+        mvc.perform(valido(post("/servicios/nuevo").with(ana()).with(csrf()),
+                        "clavePublicacion", clave))
+                .andExpect(redirectedUrl(destino))
+                .andExpect(flash().attribute("mensaje", "Tu servicio fue publicado."));
+
+        assertThat(servicios.count()).isEqualTo(1);
     }
 
     private JsonNode datosIniciales(String html) {

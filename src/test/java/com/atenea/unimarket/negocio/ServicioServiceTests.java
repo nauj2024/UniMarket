@@ -301,6 +301,54 @@ class ServicioServiceTests {
         assertThat(buscar(null, null, OrdenServicio.TARIFA_DESC)).containsExactly(segundo, primero, tercero);
     }
 
+    // ---- Deteccion de posibles duplicados (OFERTA-OFE-H03) ----
+
+    @Test
+    void detectaServicioSimilarDelMismoOfertadorSinImportarTildesMayusculasNiConectores() {
+        Integer existenteId = publicar(anaId, "Tutorías de cálculo diferencial", "Descripción", tutorias, 25000, null, null);
+
+        assertThat(servicio.buscarSimilar(anaId, new DatosServicio(
+                tutorias.getId(), "  tutoria calculo diferencial  ", "Otra descripción",
+                30000, 2, null, null, List.of())))
+                .map(Servicio::getId)
+                .contains(existenteId);
+    }
+
+    @Test
+    void noDetectaDuplicadoEnOtraCategoriaOtroOfertadorNiTitulosDistintos() {
+        publicar(anaId, "Cálculo I", "Descripción", tutorias, 25000, null, null);
+        Categoria otra = servicio.categorias().stream().filter(c -> !c.getId().equals(tutorias.getId())).findFirst().orElseThrow();
+        Integer betoId = perfiles.registrar("sub-beto", "beto@unal.edu.co", "Beto", "3109876543", List.of())
+                .getUsuario().getId();
+
+        assertThat(servicio.buscarSimilar(anaId, new DatosServicio(
+                otra.getId(), "Cálculo I", "Descripción", 25000, 4, null, null, List.of()))).isEmpty();
+        assertThat(servicio.buscarSimilar(betoId, new DatosServicio(
+                tutorias.getId(), "Cálculo I", "Descripción", 25000, 4, null, null, List.of()))).isEmpty();
+        assertThat(servicio.buscarSimilar(anaId, new DatosServicio(
+                tutorias.getId(), "Cálculo II", "Descripción", 25000, 4, null, null, List.of()))).isEmpty();
+        assertThat(servicio.buscarSimilar(anaId, new DatosServicio(
+                tutorias.getId(), "Tutoría de álgebra lineal", "Descripción", 25000, 4, null, null, List.of()))).isEmpty();
+    }
+
+    @Test
+    void consideraServiciosActivosEIgnoraCerradosOCancelados() {
+        Integer cerradoId = publicar(anaId, "Física mecánica", "Descripción", tutorias, 25000, null, null);
+        Integer canceladoId = publicar(anaId, "Química general", "Descripción", tutorias, 25000, null, null);
+        Integer activoId = publicar(anaId, "Álgebra lineal", "Descripción", tutorias, 25000, null, null);
+        marcar(cerradoId, "CERRADO");
+        marcar(canceladoId, "CANCELADO");
+        marcar(activoId, "ACTIVO");
+
+        assertThat(servicio.buscarSimilar(anaId, new DatosServicio(
+                tutorias.getId(), "Física mecánica", "D", 25000, 4, null, null, List.of()))).isEmpty();
+        assertThat(servicio.buscarSimilar(anaId, new DatosServicio(
+                tutorias.getId(), "Química general", "D", 25000, 4, null, null, List.of()))).isEmpty();
+        assertThat(servicio.buscarSimilar(anaId, new DatosServicio(
+                tutorias.getId(), "Álgebra lineal", "D", 25000, 4, null, null, List.of()))
+                .map(Servicio::getId)).contains(activoId);
+    }
+
     private Integer publicar(Integer ofertadorId, String titulo, String descripcion, Categoria categoria,
             int tarifa, String experiencia, String especialidad) {
         return servicio.publicar(ofertadorId, new DatosServicio(categoria.getId(), titulo, descripcion, tarifa, 4,

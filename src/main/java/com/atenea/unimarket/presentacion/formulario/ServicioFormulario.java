@@ -52,6 +52,8 @@ public class ServicioFormulario {
     /** Identifies this opened publish form; resubmitting it must not publish twice. Unused when editing. */
     private UUID clavePublicacion;
 
+    private boolean confirmarDuplicado;
+
     /** An empty publish form with its own submission key. */
     public static ServicioFormulario nuevo() {
         ServicioFormulario formulario = new ServicioFormulario();
@@ -158,5 +160,13 @@ public class ServicioFormulario {
 
     public void setVersion(Integer version) {
         this.version = version;
+    }
+
+    public boolean isConfirmarDuplicado() {
+        return confirmarDuplicado;
+    }
+
+    public void setConfirmarDuplicado(boolean confirmarDuplicado) {
+        this.confirmarDuplicado = confirmarDuplicado;
     }
 }

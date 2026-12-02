@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -145,10 +146,23 @@ public class ServicioController {
             model.addAttribute("categorias", servicios.categorias());
             return "servicio/formulario";
         }
+        Integer ofertadorId = usuarioActual(oidc).getId();
+        Optional<Servicio> yaPublicado = servicios.buscarPorClavePublicacion(ofertadorId, formulario.getClavePublicacion());
+        if (yaPublicado.isPresent()) {
+            redireccion.addFlashAttribute("mensaje", "Tu servicio fue publicado.");
+            return "redirect:/servicios/" + yaPublicado.get().getId();
+        }
+        if (!formulario.isConfirmarDuplicado()) {
+            Optional<Servicio> similar = servicios.buscarSimilar(ofertadorId, formulario.aDatos());
+            if (similar.isPresent()) {
+                model.addAttribute("servicioSimilar", similar.get());
+                model.addAttribute("categorias", servicios.categorias());
+                return "servicio/formulario";
+            }
+        }
         Servicio servicio;
         try {
-            servicio = servicios.publicar(usuarioActual(oidc).getId(), formulario.aDatos(),
-                    formulario.getClavePublicacion());
+            servicio = servicios.publicar(ofertadorId, formulario.aDatos(), formulario.getClavePublicacion());
         } catch (CategoriaNoEncontradaException noExiste) {
             errores.rejectValue("categoriaId", "categoria.inexistente", "Selecciona una categoría de la lista.");
             model.addAttribute("categorias", servicios.categorias());

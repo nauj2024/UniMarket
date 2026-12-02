@@ -50,7 +50,7 @@ Actor principal: ofertador. E2 pp. 6-7, 26-27; E3 pp. 3, 7-8, 11.
 - Crear el servicio en `DISPONIBLE`, vincularlo al ofertador y a su categoría, mostrarlo en catálogo y confirmar la publicación.
 - Para editar un servicio propio, cargar sus valores actuales y aplicar las validaciones de publicación.
 - Si hay una negociación o transacción en curso, bloquear cambios a tarifa e intensidad; permitir modificar los demás campos. Esto no impide contrapropuestas dentro de la negociación.
-- Si una nueva publicación es muy similar a otra del mismo ofertador, advertir y permitir continuar o editar la existente. La advertencia no prohíbe duplicados. Falta definir el criterio de similitud.
+- Si una nueva publicación es muy similar a otra del mismo ofertador (`DISPONIBLE` o `ACTIVO`, en la misma categoría y con título equivalente tras normalizar tildes/mayúsculas o similitud de tokens significativos de al menos 65%), advertir y permitir continuar o editar la existente. La advertencia no prohíbe duplicados.
 - Reenviar el mismo formulario de publicación, por ejemplo al reintentar tras una respuesta incierta, no crea otra publicación: lleva a la ya creada. Cada formulario abierto por separado publica un servicio propio, aunque sus datos sean idénticos.
 
 Historias: `OFERTA-OFE-H01` publicar; `OFERTA-OFE-H02` actualizar; `OFERTA-OFE-H03` revisar posible duplicado.

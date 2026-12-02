@@ -1,5 +1,6 @@
 package com.atenea.unimarket.datos.repositorio;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +26,10 @@ public interface ServicioRepository extends JpaRepository<Servicio, Integer> , J
     List<Servicio> findByCategoriaIdAndEstadoOrderByFechaPublicacionAsc(Integer categoriaId, EstadoServicio estado);
 
     List<Servicio> findByOfertadorIdAndEstadoOrderByFechaPublicacionAsc(Integer ofertadorId, EstadoServicio estado);
+
+    @EntityGraph(attributePaths = {"categoria"})
+    List<Servicio> findByOfertadorIdAndCategoriaIdAndEstadoInOrderByFechaPublicacionDescIdDesc(
+            Integer ofertadorId, Integer categoriaId, Collection<EstadoServicio> estados);
 
     /**
      * Marks the service of a request ACTIVO only if it is still DISPONIBLE, in one statement.

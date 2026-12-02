@@ -43,6 +43,26 @@
                 <p>Este servicio tiene negociaciones en curso: no puedes cambiar la tarifa ni la intensidad horaria, pero sí los demás datos.</p>
             </div>
 
+            <div th:if="${servicioSimilar != null}" id="aviso-duplicado" class="alert theme-warning mb-6" role="alert">
+                <div>
+                    <h2>Posible publicación duplicada</h2>
+                    <p>
+                        Ya tienes un servicio similar:
+                        <strong th:text="${servicioSimilar.titulo}">Servicio existente</strong>
+                        (<span th:text="${servicioSimilar.categoria.nombre}">Categoría</span>).
+                        Puedes continuar con esta publicación nueva o editar la existente.
+                    </p>
+                    <div class="form-actions">
+                        <button type="submit" name="confirmarDuplicado" value="true" class="btn-solid theme-primary">
+                            Continuar con la publicación nueva
+                        </button>
+                        <a th:href="@{/servicios/{id}/editar(id=${servicioSimilar.id})}" class="btn-outline theme-primary">
+                            Editar el servicio existente
+                        </a>
+                    </div>
+                </div>
+            </div>
+
             <div class="form-card">
                 <fieldset class="form-section">
                     <legend>Servicio</legend>
