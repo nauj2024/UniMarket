@@ -346,6 +346,26 @@ public class SolicitudCompraService {
                 .stream().filter(otra -> !otra.getId().equals(solicitudId)).toList();
     }
 
+    /**
+     * INICIO-USR-H01: solicitudes en negociación o activas en las que participa el usuario, con su rol
+     * y si la siguiente respuesta le corresponde.
+     */
+    @Transactional(readOnly = true)
+    public List<SolicitudEnCurso> enCursoDe(Integer usuarioId) {
+        return solicitudes.deParticipanteEnEstados(usuarioId,
+                        List.of(EstadoSolicitud.NEGOCIANDO, EstadoSolicitud.ACTIVA))
+                .stream()
+                .map(solicitud -> {
+                    boolean esCliente = solicitud.getCliente().getId().equals(usuarioId);
+                    boolean esMiTurno = solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO
+                            && propuestas.findFirstBySolicitudIdOrderByNumeroRondaDesc(solicitud.getId())
+                                    .map(ultima -> !ultima.getAutor().getId().equals(usuarioId))
+                                    .orElse(false);
+                    return new SolicitudEnCurso(solicitud, esCliente, esMiTurno);
+                })
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public Optional<SolicitudCompra> buscarPorId(Integer id) {
         return solicitudes.findById(id);

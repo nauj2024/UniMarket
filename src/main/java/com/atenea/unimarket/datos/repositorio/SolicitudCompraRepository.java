@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.atenea.unimarket.datos.modelo.EstadoSolicitud;
 import com.atenea.unimarket.datos.modelo.SolicitudCompra;
@@ -25,4 +26,14 @@ public interface SolicitudCompraRepository extends JpaRepository<SolicitudCompra
     List<SolicitudCompra> findByEstado(EstadoSolicitud estado);
 
     List<SolicitudCompra> findByClienteIdAndEstadoOrderByFechaCreacionAsc(Integer clienteId, EstadoSolicitud estado);
+
+    /** INICIO-USR-H01: solicitudes del usuario como cliente u ofertador, la de actividad más reciente primero. */
+    @Query("""
+            select s from SolicitudCompra s
+            where s.estado in :estados
+              and (s.cliente.id = :usuarioId or s.servicio.ofertador.id = :usuarioId)
+            order by s.fechaUltimaActividad desc, s.id desc
+            """)
+    List<SolicitudCompra> deParticipanteEnEstados(@Param("usuarioId") Integer usuarioId,
+            @Param("estados") Collection<EstadoSolicitud> estados);
 }

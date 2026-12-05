@@ -9,6 +9,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 import com.atenea.unimarket.datos.modelo.Usuario;
+import com.atenea.unimarket.negocio.ResenaService;
+import com.atenea.unimarket.negocio.ServicioService;
+import com.atenea.unimarket.negocio.SolicitudCompraService;
 import com.atenea.unimarket.negocio.UsuarioService;
 
 @Controller
@@ -16,10 +19,17 @@ public class LoginController {
 
     private final ObjectProvider<ClientRegistrationRepository> registrations;
     private final UsuarioService usuarios;
+    private final SolicitudCompraService solicitudes;
+    private final ServicioService servicios;
+    private final ResenaService resenas;
 
-    public LoginController(ObjectProvider<ClientRegistrationRepository> registrations, UsuarioService usuarios) {
+    public LoginController(ObjectProvider<ClientRegistrationRepository> registrations, UsuarioService usuarios,
+            SolicitudCompraService solicitudes, ServicioService servicios, ResenaService resenas) {
         this.registrations = registrations;
         this.usuarios = usuarios;
+        this.solicitudes = solicitudes;
+        this.servicios = servicios;
+        this.resenas = resenas;
     }
 
     @GetMapping("/login")
@@ -33,6 +43,12 @@ public class LoginController {
         // PerfilObligatorioInterceptor guarantees a registered user here.
         Usuario usuario = usuarios.buscarPorGoogleSub(user.getSubject()).orElseThrow();
         model.addAttribute("usuario", usuario);
+        // INICIO-USR-H01: procesos en curso del usuario
+        model.addAttribute("solicitudesEnCurso", solicitudes.enCursoDe(usuario.getId()));
+        model.addAttribute("serviciosVigentes", servicios.vigentesDeOfertador(usuario.getId()));
+        model.addAttribute("resenasNuevas", resenas.nuevasPara(usuario.getId()));
+        model.addAttribute("formato", new ServicioController.FormatoPesos());
+        model.addAttribute("fecha", new SolicitudCompraController.FormatoFecha());
         return "inicio";
     }
 }
