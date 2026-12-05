@@ -1,0 +1,205 @@
+package com.atenea.unimarket.presentacion;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import com.atenea.unimarket.datos.repositorio.NotificacionRepository;
+import com.atenea.unimarket.datos.repositorio.PerfilRepository;
+import com.atenea.unimarket.datos.repositorio.PropuestaRepository;
+import com.atenea.unimarket.datos.repositorio.ResenaRepository;
+import com.atenea.unimarket.datos.repositorio.ServicioRepository;
+import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
+import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
+import com.atenea.unimarket.negocio.DatosServicio;
+import com.atenea.unimarket.negocio.PerfilService;
+import com.atenea.unimarket.negocio.ResenaService;
+import com.atenea.unimarket.negocio.ServicioService;
+import com.atenea.unimarket.negocio.SolicitudCompraService;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** RESEÑA-USR-H01: publicar desde el detalle de la solicitud y ver la reputación en el perfil. */
+@SpringBootTest(properties = "spring.datasource.url=jdbc:sqlite:target/resena-controller-test.db")
+@AutoConfigureMockMvc
+class ResenaControllerTests {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    ResenaService resenas;
+
+    @Autowired
+    SolicitudCompraService solicitudes;
+
+    @Autowired
+    PerfilService perfiles;
+
+    @Autowired
+    ServicioService catalogo;
+
+    @Autowired
+    ResenaRepository resenaRepository;
+
+    @Autowired
+    NotificacionRepository notificacionRepository;
+
+    @Autowired
+    PropuestaRepository propuestaRepository;
+
+    @Autowired
+    SolicitudCompraRepository solicitudRepository;
+
+    @Autowired
+    ServicioRepository servicios;
+
+    @Autowired
+    PerfilRepository perfilRepository;
+
+    @Autowired
+    UsuarioRepository usuarios;
+
+    Integer anaId;
+    Integer betoId;
+    Integer servicioId;
+
+    @BeforeEach
+    void preparar() {
+        resenaRepository.deleteAll();
+        notificacionRepository.deleteAll();
+        propuestaRepository.deleteAll();
+        solicitudRepository.deleteAll();
+        servicios.deleteAll();
+        perfilRepository.deleteAll();
+        usuarios.deleteAll();
+        anaId = perfiles.registrar("sub-ana", "ana@unal.edu.co", "Ana", "3001234567", List.of()).getUsuario().getId();
+        betoId = perfiles.registrar("sub-beto", "beto@unal.edu.co", "Beto", "3109876543", List.of()).getUsuario().getId();
+        Integer tutorias = catalogo.categorias().stream().filter(c -> c.getNombre().equals("Tutorías"))
+                .findFirst().orElseThrow().getId();
+        servicioId = catalogo.publicar(anaId, new DatosServicio(tutorias, "Cálculo I",
+                "Tutorías de cálculo diferencial.", 25000, 4, null, null, List.of())).getId();
+    }
+
+    @Test
+    void elFormularioSoloApareceEnUnaSolicitudCerradaSinResenaPropia() throws Exception {
+        Integer solicitudId = solicitudes.crear(betoId, servicioId, null).getId();
+        solicitudes.aceptar(solicitudId, anaId, vigente(solicitudId));
+
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Publicar reseña"))));
+
+        solicitudes.confirmarFinalizacion(solicitudId, betoId);
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(content().string(containsString("Publicar reseña")));
+        mvc.perform(get("/solicitudes/" + solicitudId).with(ana()))
+                .andExpect(content().string(containsString("Publicar reseña")));
+
+        resenas.publicar(solicitudId, betoId, 5, null);
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(content().string(not(containsString("Publicar reseña"))))
+                .andExpect(content().string(containsString("Ya publicaste tu reseña")));
+    }
+
+    @Test
+    void publicarConCsrfConfirmaYRedirigeALaSolicitud() throws Exception {
+        Integer solicitudId = cerrada();
+
+        mvc.perform(post("/solicitudes/" + solicitudId + "/resena").with(beto()).with(csrf())
+                        .param("calificacion", "4").param("comentario", "Muy puntual."))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attribute("mensaje", "Tu reseña fue publicada en el perfil de tu contraparte."));
+
+        assertThat(resenaRepository.count()).isEqualTo(1);
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(4.0);
+    }
+
+    @Test
+    void sinCalificacionNoSePublicaAunqueHayaComentario() throws Exception {
+        Integer solicitudId = cerrada();
+
+        mvc.perform(post("/solicitudes/" + solicitudId + "/resena").with(beto()).with(csrf())
+                        .param("comentario", "Solo comentario"))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attribute("aviso", "Selecciona una calificación."));
+
+        assertThat(resenaRepository.count()).isZero();
+    }
+
+    @Test
+    void unaSegundaResenaSeRechazaConAviso() throws Exception {
+        Integer solicitudId = cerrada();
+        resenas.publicar(solicitudId, betoId, 5, null);
+
+        mvc.perform(post("/solicitudes/" + solicitudId + "/resena").with(beto()).with(csrf())
+                        .param("calificacion", "1"))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attribute("aviso", "Ya publicaste una reseña para este servicio."));
+
+        assertThat(resenaRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void publicarSinTokenCsrfSeRechaza() throws Exception {
+        Integer solicitudId = cerrada();
+
+        mvc.perform(post("/solicitudes/" + solicitudId + "/resena").with(beto()).param("calificacion", "5"))
+                .andExpect(status().isForbidden());
+
+        assertThat(resenaRepository.count()).isZero();
+    }
+
+    @Test
+    void elPerfilMuestraElPromedioYLasResenasRecibidas() throws Exception {
+        mvc.perform(get("/perfiles/" + anaId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sin reseñas.")));
+
+        Integer solicitudId = cerrada();
+        resenas.publicar(solicitudId, betoId, 5, "Explica muy bien.");
+
+        mvc.perform(get("/perfiles/" + anaId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Calificación promedio")))
+                .andExpect(content().string(containsString("Explica muy bien.")))
+                .andExpect(content().string(containsString("Beto")))
+                .andExpect(content().string(not(containsString("Sin reseñas."))));
+    }
+
+    private Integer cerrada() {
+        Integer solicitudId = solicitudes.crear(betoId, servicioId, null).getId();
+        solicitudes.aceptar(solicitudId, anaId, vigente(solicitudId));
+        solicitudes.confirmarFinalizacion(solicitudId, betoId);
+        return solicitudId;
+    }
+
+    private Integer vigente(Integer solicitudId) {
+        return propuestaRepository.findFirstBySolicitudIdOrderByNumeroRondaDesc(solicitudId).orElseThrow().getId();
+    }
+
+    private RequestPostProcessor ana() {
+        return como("sub-ana");
+    }
+
+    private RequestPostProcessor beto() {
+        return como("sub-beto");
+    }
+
+    private RequestPostProcessor como(String sub) {
+        return oidcLogin().idToken(token -> token.subject(sub).claim("email", sub + "@unal.edu.co"));
+    }
+}

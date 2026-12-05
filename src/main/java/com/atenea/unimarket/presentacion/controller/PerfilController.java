@@ -26,6 +26,7 @@ import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.negocio.CambioDisponibilidadRequiereConfirmacionException;
 import com.atenea.unimarket.negocio.PerfilService;
 import com.atenea.unimarket.negocio.PerfilYaExisteException;
+import com.atenea.unimarket.negocio.ResenaService;
 import com.atenea.unimarket.negocio.ServicioService;
 import com.atenea.unimarket.negocio.UsuarioService;
 import com.atenea.unimarket.presentacion.formulario.FranjaFormulario;
@@ -41,11 +42,14 @@ public class PerfilController {
     private final UsuarioService usuarios;
     private final PerfilService perfiles;
     private final ServicioService servicios;
+    private final ResenaService resenas;
 
-    public PerfilController(UsuarioService usuarios, PerfilService perfiles, ServicioService servicios) {
+    public PerfilController(UsuarioService usuarios, PerfilService perfiles, ServicioService servicios,
+            ResenaService resenas) {
         this.usuarios = usuarios;
         this.perfiles = perfiles;
         this.servicios = servicios;
+        this.resenas = resenas;
     }
 
     @ModelAttribute("dias")
@@ -164,6 +168,10 @@ public class PerfilController {
         ZonedDateTime actualizacion = perfil.getFechaActualizacion().atZone(ZONA);
         model.addAttribute("fechaActualizacionIso", actualizacion.toOffsetDateTime().toString());
         model.addAttribute("fechaActualizacionTexto", FECHA.format(actualizacion));
+        // RESEÑA-USR-H01: reputación del perfil
+        model.addAttribute("promedioCalificacion", resenas.promedioDe(usuarioId));
+        model.addAttribute("resenas", resenas.resenasDe(usuarioId));
+        model.addAttribute("fecha", new SolicitudCompraController.FormatoFecha());
         return "perfil/ver";
     }
 

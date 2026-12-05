@@ -1,0 +1,86 @@
+package com.atenea.unimarket.negocio;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.atenea.unimarket.datos.modelo.EstadoSolicitud;
+import com.atenea.unimarket.datos.modelo.Resena;
+import com.atenea.unimarket.datos.modelo.SolicitudCompra;
+import com.atenea.unimarket.datos.modelo.Usuario;
+import com.atenea.unimarket.datos.repositorio.ResenaRepository;
+import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
+
+/** RESEÑA-USR-H01: publicar reseñas sobre solicitudes cerradas y consultar la reputación de un perfil. */
+@Service
+public class ResenaService {
+
+    public static final int CALIFICACION_MINIMA = 1;
+    public static final int CALIFICACION_MAXIMA = 5;
+
+    private final ResenaRepository resenas;
+    private final SolicitudCompraRepository solicitudes;
+    private final Clock reloj;
+
+    public ResenaService(ResenaRepository resenas, SolicitudCompraRepository solicitudes, Clock reloj) {
+        this.resenas = resenas;
+        this.solicitudes = solicitudes;
+        this.reloj = reloj;
+    }
+
+    /**
+     * El autor (cliente u ofertador) califica a su contraparte. Solo sobre una solicitud CERRADA,
+     * con calificación obligatoria de 1 a 5, comentario opcional y una sola reseña por autor y solicitud.
+     */
+    @Transactional
+    public Resena publicar(Integer solicitudId, Integer autorId, Integer calificacion, String comentario) {
+        SolicitudCompra solicitud = solicitudes.findById(solicitudId)
+                .orElseThrow(SolicitudNoEncontradaException::new);
+
+        Usuario cliente = solicitud.getCliente();
+        Usuario ofertador = solicitud.getServicio().getOfertador();
+        boolean esCliente = cliente.getId().equals(autorId);
+        boolean esOfertador = ofertador.getId().equals(autorId);
+        if (!esCliente && !esOfertador) {
+            throw new ResenaNoPermitidaException("Solo los participantes del servicio pueden reseñarlo.");
+        }
+        if (solicitud.getEstado() != EstadoSolicitud.CERRADA) {
+            throw new ResenaNoPermitidaException("Solo puedes reseñar un servicio que ya fue cerrado.");
+        }
+        if (calificacion == null) {
+            throw new ResenaNoPermitidaException("La calificación es obligatoria.");
+        }
+        if (calificacion < CALIFICACION_MINIMA || calificacion > CALIFICACION_MAXIMA) {
+            throw new ResenaNoPermitidaException("La calificación debe estar entre "
+                    + CALIFICACION_MINIMA + " y " + CALIFICACION_MAXIMA + ".");
+        }
+        if (resenas.existsBySolicitudIdAndAutorId(solicitudId, autorId)) {
+            throw new ResenaNoPermitidaException("Ya publicaste una reseña para este servicio.");
+        }
+
+        Usuario autor = esCliente ? cliente : ofertador;
+        Usuario resenado = esCliente ? ofertador : cliente;
+        String texto = (comentario == null || comentario.isBlank()) ? null : comentario.strip();
+        return resenas.save(new Resena(solicitud, autor, resenado, calificacion, texto, Instant.now(reloj)));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean yaReseno(Integer solicitudId, Integer autorId) {
+        return resenas.existsBySolicitudIdAndAutorId(solicitudId, autorId);
+    }
+
+    /** Promedio de calificaciones recibidas por el usuario; {@code null} si aún no tiene reseñas. */
+    @Transactional(readOnly = true)
+    public Double promedioDe(Integer usuarioId) {
+        return resenas.promedioDe(usuarioId);
+    }
+
+    /** Reseñas recibidas por el usuario, de la más reciente a la más antigua. */
+    @Transactional(readOnly = true)
+    public List<Resena> resenasDe(Integer usuarioId) {
+        return resenas.findByResenadoIdOrderByFechaPublicacionDesc(usuarioId);
+    }
+}
