@@ -78,6 +78,19 @@ public class ResenaService {
         return resenas.promedioDe(usuarioId);
     }
 
+    /**
+     * INICIO-USR-H01: reseñas recibidas que el usuario aún no había visto. Quedan marcadas como vistas
+     * en la misma transacción, así que la próxima consulta ya no las devuelve; siguen en el perfil.
+     */
+    @Transactional
+    public List<Resena> nuevasPara(Integer usuarioId) {
+        List<Resena> nuevas = resenas.findByResenadoIdAndFechaVistaIsNullOrderByFechaPublicacionDesc(usuarioId);
+        Instant ahora = Instant.now(reloj);
+        nuevas.forEach(resena -> resena.marcarVista(ahora));
+        resenas.saveAll(nuevas);
+        return nuevas;
+    }
+
     /** Reseñas recibidas por el usuario, de la más reciente a la más antigua. */
     @Transactional(readOnly = true)
     public List<Resena> resenasDe(Integer usuarioId) {
