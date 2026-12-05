@@ -8,6 +8,8 @@ CREATE TABLE resena (
     comentario VARCHAR(1000),
     fecha_publicacion TIMESTAMP NOT NULL,
     fecha_actualizacion TIMESTAMP NOT NULL,
+    -- Cuándo el reseñado la vio en su inicio; NULL mientras sea nueva para él.
+    fecha_vista TIMESTAMP,
     UNIQUE (solicitud_id, autor_id),
     CHECK (autor_id <> resenado_id)
 );
