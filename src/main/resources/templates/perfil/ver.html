@@ -47,6 +47,30 @@
                         <a th:if="${propio}" th:href="@{/servicios/nuevo}" class="btn-solid theme-primary">Publicar un servicio</a>
                     </th:block>
                 </section>
+
+                <!-- RESEÑAS RECIBIDAS (RESEÑA-USR-H01) -->
+                <section class="panel" aria-labelledby="resenas">
+                    <h2 id="resenas">Reseñas</h2>
+                    <p th:if="${promedioCalificacion != null}" class="service-meta">
+                        Calificación promedio:
+                        <strong th:text="${#numbers.formatDecimal(promedioCalificacion, 1, 1)} + ' / 5'">4,5 / 5</strong>
+                        (<span th:text="${#lists.size(resenas)}">2</span> reseñas)
+                    </p>
+                    <ul th:unless="${#lists.isEmpty(resenas)}" class="service-list">
+                        <li th:each="resena : ${resenas}">
+                            <div class="service-row">
+                                <h3 th:text="${resena.calificacion} + ' / 5'">5 / 5</h3>
+                                <p class="service-meta">
+                                    <span th:text="${resena.autor.nombre}">Autor</span> ·
+                                    <span th:text="${resena.solicitud.servicio.titulo}">Servicio</span> ·
+                                    <span th:text="${fecha.texto(resena.fechaPublicacion)}">1 de diciembre de 2026, 10:00</span>
+                                </p>
+                                <p th:if="${resena.comentario != null}" class="mb-0" th:text="${resena.comentario}">Comentario</p>
+                            </div>
+                        </li>
+                    </ul>
+                    <p th:if="${#lists.isEmpty(resenas)}" class="empty-note mb-0">Sin reseñas.</p>
+                </section>
             </div>
 
             <div class="col-12 lg:col-4">

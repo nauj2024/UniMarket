@@ -1,0 +1,176 @@
+package com.atenea.unimarket.negocio;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import com.atenea.unimarket.datos.modelo.Resena;
+import com.atenea.unimarket.datos.repositorio.NotificacionRepository;
+import com.atenea.unimarket.datos.repositorio.PerfilRepository;
+import com.atenea.unimarket.datos.repositorio.PropuestaRepository;
+import com.atenea.unimarket.datos.repositorio.ResenaRepository;
+import com.atenea.unimarket.datos.repositorio.ServicioRepository;
+import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
+import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** RESEÑA-USR-H01: una prueba por criterio de aceptación. */
+@SpringBootTest(properties = "spring.datasource.url=jdbc:sqlite:target/resena-service-test.db")
+class ResenaServiceTests {
+
+    @Autowired
+    ResenaService resenas;
+
+    @Autowired
+    SolicitudCompraService solicitudes;
+
+    @Autowired
+    PerfilService perfiles;
+
+    @Autowired
+    ServicioService catalogo;
+
+    @Autowired
+    ResenaRepository resenaRepository;
+
+    @Autowired
+    NotificacionRepository notificacionRepository;
+
+    @Autowired
+    PropuestaRepository propuestaRepository;
+
+    @Autowired
+    SolicitudCompraRepository solicitudRepository;
+
+    @Autowired
+    ServicioRepository servicios;
+
+    @Autowired
+    PerfilRepository perfilRepository;
+
+    @Autowired
+    UsuarioRepository usuarios;
+
+    Integer anaId;
+    Integer betoId;
+    Integer carlaId;
+    Integer tutorias;
+
+    @BeforeEach
+    void preparar() {
+        resenaRepository.deleteAll();
+        notificacionRepository.deleteAll();
+        propuestaRepository.deleteAll();
+        solicitudRepository.deleteAll();
+        servicios.deleteAll();
+        perfilRepository.deleteAll();
+        usuarios.deleteAll();
+        anaId = perfiles.registrar("sub-ana", "ana@unal.edu.co", "Ana", "3001234567", List.of()).getUsuario().getId();
+        betoId = perfiles.registrar("sub-beto", "beto@unal.edu.co", "Beto", "3109876543", List.of()).getUsuario().getId();
+        carlaId = perfiles.registrar("sub-carla", "carla@unal.edu.co", "Carla", "3201112233", List.of()).getUsuario().getId();
+        tutorias = catalogo.categorias().stream().filter(c -> c.getNombre().equals("Tutorías"))
+                .findFirst().orElseThrow().getId();
+    }
+
+    // Criterio 1
+    @Test
+    void soloSePuedeResenarUnaSolicitudCerrada() {
+        Integer solicitudId = solicitudes.crear(betoId, publicar("Cálculo I"), null).getId();
+
+        assertThatThrownBy(() -> resenas.publicar(solicitudId, betoId, 5, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("cerrado");
+
+        solicitudes.aceptar(solicitudId, anaId, vigente(solicitudId));
+        assertThatThrownBy(() -> resenas.publicar(solicitudId, betoId, 5, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("cerrado");
+
+        assertThat(resenaRepository.count()).isZero();
+    }
+
+    // Criterio 1: solo las dos partes del servicio
+    @Test
+    void unTerceroNoPuedeResenar() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+
+        assertThatThrownBy(() -> resenas.publicar(solicitudId, carlaId, 5, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("participantes");
+        assertThat(resenaRepository.count()).isZero();
+    }
+
+    // Criterio 2
+    @Test
+    void laCalificacionEsObligatoriaYDebeEstarEntre1Y5() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+
+        assertThatThrownBy(() -> resenas.publicar(solicitudId, betoId, null, "Solo comentario"))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("obligatoria");
+        assertThatThrownBy(() -> resenas.publicar(solicitudId, betoId, 0, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("entre 1 y 5");
+        assertThatThrownBy(() -> resenas.publicar(solicitudId, betoId, 6, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("entre 1 y 5");
+        assertThat(resenaRepository.count()).isZero();
+
+        Resena sinComentario = resenas.publicar(solicitudId, betoId, 4, "   ");
+        assertThat(sinComentario.getComentario()).isNull();
+    }
+
+    // Criterio 3
+    @Test
+    void laResenaQuedaEnElPerfilDeLaContraparteYActualizaElPromedio() {
+        Integer primera = cerrada(publicar("Cálculo I"));
+        Integer segunda = cerrada(publicar("Álgebra lineal"));
+
+        Resena delCliente = resenas.publicar(primera, betoId, 5, "Explica muy bien.");
+        assertThat(delCliente.getAutor().getId()).isEqualTo(betoId);
+        assertThat(delCliente.getResenado().getId()).isEqualTo(anaId);
+        assertThat(delCliente.getSolicitud().getId()).isEqualTo(primera);
+        assertThat(delCliente.getComentario()).isEqualTo("Explica muy bien.");
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
+
+        resenas.publicar(segunda, betoId, 2, null);
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(3.5);
+        assertThat(resenas.resenasDe(anaId)).hasSize(2);
+
+        Resena delOfertador = resenas.publicar(primera, anaId, 4, null);
+        assertThat(delOfertador.getResenado().getId()).isEqualTo(betoId);
+        assertThat(resenas.promedioDe(betoId)).isEqualTo(4.0);
+        assertThat(resenas.promedioDe(carlaId)).isNull();
+        assertThat(resenas.resenasDe(carlaId)).isEmpty();
+    }
+
+    // Criterio 4
+    @Test
+    void noSePublicaMasDeUnaResenaDelMismoAutorParaLaMismaSolicitud() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+        resenas.publicar(solicitudId, betoId, 5, null);
+
+        assertThatThrownBy(() -> resenas.publicar(solicitudId, betoId, 1, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("Ya publicaste");
+        assertThat(resenaRepository.count()).isEqualTo(1);
+        assertThat(resenas.yaReseno(solicitudId, betoId)).isTrue();
+        assertThat(resenas.yaReseno(solicitudId, anaId)).isFalse();
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
+    }
+
+    private Integer publicar(String titulo) {
+        return catalogo.publicar(anaId, new DatosServicio(tutorias, titulo,
+                "Tutorías de " + titulo + ".", 25000, 4, null, null, List.of())).getId();
+    }
+
+    /** Beto contrata el servicio, Ana acepta y Beto confirma la finalización. */
+    private Integer cerrada(Integer servicioId) {
+        Integer solicitudId = solicitudes.crear(betoId, servicioId, null).getId();
+        solicitudes.aceptar(solicitudId, anaId, vigente(solicitudId));
+        solicitudes.confirmarFinalizacion(solicitudId, betoId);
+        return solicitudId;
+    }
+
+    private Integer vigente(Integer solicitudId) {
+        return propuestaRepository.findFirstBySolicitudIdOrderByNumeroRondaDesc(solicitudId).orElseThrow().getId();
+    }
+}
