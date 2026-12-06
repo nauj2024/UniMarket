@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mis denuncias | UniMarket</title>
+    <link th:replace="~{fragmentos/bootstrap :: styles}">
+</head>
+<body>
+<header th:replace="~{fragmentos/encabezado :: encabezado('denuncias')}"></header>
+<main class="container app-main">
+    <div th:if="${mensaje}" class="alert theme-success mb-6" role="status">
+        <p th:text="${mensaje}">Tu denuncia quedó registrada.</p>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
+    </div>
+
+    <header class="page-head">
+        <h1>Mis denuncias</h1>
+        <p>Incumplimientos que has denunciado.</p>
+    </header>
+
+    <p><a class="btn-solid theme-primary" th:href="@{/denuncias/nueva}">Denunciar un incumplimiento</a></p>
+
+    <section th:if="${denuncias.isEmpty()}" class="panel mt-6">
+        <p class="text-muted mb-0">Aún no has presentado denuncias.</p>
+    </section>
+
+    <section th:each="d : ${denuncias}" class="panel mt-6">
+        <h2 class="h5" th:text="${d.solicitud.servicio.titulo}">Servicio</h2>
+        <dl>
+            <dt>Denunciado</dt>
+            <dd th:text="${d.denunciado.nombre}">Persona</dd>
+            <dt>Estado</dt>
+            <dd th:text="${d.estado.name()}">ACTIVA</dd>
+            <dt>Registrada</dt>
+            <dd th:text="${fecha.texto(d.fechaRegistro)}">3 de diciembre de 2026, 12:00</dd>
+            <dt>Motivo</dt>
+            <dd th:text="${d.motivo}">Motivo</dd>
+            <dt th:if="${d.evidenciaTexto != null}">Evidencia en texto</dt>
+            <dd th:if="${d.evidenciaTexto != null}" th:text="${d.evidenciaTexto}">Texto</dd>
+            <dt th:if="${d.evidenciaImagen != null}">Evidencia en imagen</dt>
+            <dd th:if="${d.evidenciaImagen != null}">
+                <img th:src="@{/denuncias/{id}/imagen(id=${d.id})}" alt="Imagen de evidencia adjunta"
+                     style="max-width: 100%; height: auto;">
+            </dd>
+        </dl>
+        <a th:href="@{/solicitudes/{id}(id=${d.solicitud.id})}">Ver la solicitud</a>
+    </section>
+</main>
+<script th:replace="~{fragmentos/bootstrap :: scripts}"></script>
+</body>
+</html>

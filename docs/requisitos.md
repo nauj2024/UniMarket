@@ -107,7 +107,7 @@ Historias: `RESENA-USR-H01` calificar; `RESENA-USR-H02` acceder a edición; `RES
 
 Actor: participante que considera que la contraparte incumplió. E2 pp. 21-22, 31-32; E3 p. 2.
 
-Exigir una solicitud `CERRADA` entre denunciante y contraparte. Bloquear denuncias de solicitudes `NEGOCIANDO`, `ACTIVA` o `CANCELADA`.
+Exigir una solicitud `ACTIVA` o `CERRADA` entre denunciante y contraparte. Bloquear denuncias de solicitudes `NEGOCIANDO` o `CANCELADA`.
 
 Seleccionar la experiencia del historial, indicar motivo y aportar al menos una evidencia textual o imagen. Validar que existe entre ambas partes y que el mismo denunciante no la haya denunciado antes. Registrar la denuncia contra la contraparte y confirmar el registro. Rechazar denuncias ajenas o duplicadas sin incrementar conteos.
 

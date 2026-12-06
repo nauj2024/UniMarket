@@ -104,6 +104,16 @@
                 Ya publicaste tu reseña de este servicio.
             </p>
         </section>
+        <!-- DENUNCIAR UN INCUMPLIMIENTO (DENUNCIA-USR-H01) -->
+        <section th:if="${puedeDenunciar or yaDenuncio}" class="panel mt-6" aria-labelledby="denuncia">
+            <h2 id="denuncia">¿Hubo un incumplimiento?</h2>
+            <p th:if="${puedeDenunciar}" class="text-muted">Si tu contraparte incumplió lo acordado, puedes registrar una denuncia con evidencia.</p>
+            <a th:if="${puedeDenunciar}" class="btn-outline theme-danger"
+               th:href="@{/denuncias/nueva(solicitud=${solicitud.id})}">Denunciar un incumplimiento</a>
+            <p th:if="${yaDenuncio}" class="text-muted mb-0">
+                Ya denunciaste este servicio. <a th:href="@{/denuncias}">Ver mis denuncias</a>.
+            </p>
+        </section>
         <section class="panel" aria-labelledby="historial">
             <h2 id="historial">Propuestas</h2>
             <table class="table">

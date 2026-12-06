@@ -33,6 +33,7 @@ import com.atenea.unimarket.negocio.SolicitudCompraService;
 import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
 import com.atenea.unimarket.negocio.SolicitudNoPermitidaException;
 import com.atenea.unimarket.negocio.UsuarioService;
+import com.atenea.unimarket.negocio.DenunciaService;
 import com.atenea.unimarket.presentacion.formulario.SolicitudFormulario;
 
 /** COMPRA-CLI-H01 / HU-04: request a service, follow the request, and let the offerer reject it. */
@@ -47,14 +48,17 @@ public class SolicitudCompraController {
     private final ServicioService servicios;
     private final UsuarioService usuarios;
     private final NotificacionService notificaciones;
+    private final DenunciaService denuncias;
     private final ResenaService resenas;
 
     public SolicitudCompraController(SolicitudCompraService solicitudes, ServicioService servicios,
-            UsuarioService usuarios, NotificacionService notificaciones, ResenaService resenas) {
+            UsuarioService usuarios, NotificacionService notificaciones, DenunciaService denuncias,
+            ResenaService resenas) {
         this.solicitudes = solicitudes;
         this.servicios = servicios;
         this.usuarios = usuarios;
         this.notificaciones = notificaciones;
+        this.denuncias = denuncias;
         this.resenas = resenas;
     }
 
@@ -119,6 +123,8 @@ public class SolicitudCompraController {
         model.addAttribute("puedeRechazar", esOfertador && solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO);
         model.addAttribute("puedeRetirar", esCliente && solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO);
         model.addAttribute("puedeFinalizar", esCliente && solicitud.getEstado() == EstadoSolicitud.ACTIVA);
+        model.addAttribute("puedeDenunciar", denuncias.puedeDenunciar(solicitud, actual.getId()));
+        model.addAttribute("yaDenuncio", denuncias.yaDenuncio(id, actual.getId()));
         // RESEÑA-USR-H01: ambas partes pueden reseñar una vez que la solicitud está cerrada
         model.addAttribute("puedeResenar", solicitud.getEstado() == EstadoSolicitud.CERRADA
                 && !resenas.yaReseno(id, actual.getId()));
