@@ -112,7 +112,9 @@ class ResenaControllerTests {
         resenas.publicar(solicitudId, betoId, 5, null);
         mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
                 .andExpect(content().string(not(containsString("Publicar reseña"))))
-                .andExpect(content().string(containsString("Ya publicaste tu reseña")));
+                .andExpect(content().string(containsString("Ya calificaste este servicio")))
+                .andExpect(content().string(containsString("Editar mi reseña")));
+    }
     }
 
     @Test
@@ -178,6 +180,39 @@ class ResenaControllerTests {
                 .andExpect(content().string(containsString("Explica muy bien.")))
                 .andExpect(content().string(containsString("Beto")))
                 .andExpect(content().string(not(containsString("Sin reseñas."))));
+    }
+
+    @Test
+    void editarConCsrfActualizaLaResenaSinDuplicarYRecalculaPromedio() throws Exception {
+        Integer solicitudId = cerrada();
+        resenas.publicar(solicitudId, betoId, 3, "Regular.");
+
+        mvc.perform(post("/solicitudes/" + solicitudId + "/resena/editar").with(beto()).with(csrf())
+                        .param("calificacion", "5").param("comentario", "Excelente servicio."))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attribute("mensaje", "Tu reseña fue actualizada."));
+
+        assertThat(resenaRepository.count()).isEqualTo(1);
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
+
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Excelente servicio.")))
+                .andExpect(content().string(containsString("Última edición:")));
+    }
+
+    @Test
+    void editarSinCalificacionMantieneFormularioAbiertoConAviso() throws Exception {
+        Integer solicitudId = cerrada();
+        resenas.publicar(solicitudId, betoId, 4, "Buena.");
+
+        mvc.perform(post("/solicitudes/" + solicitudId + "/resena/editar").with(beto()).with(csrf())
+                        .param("comentario", "Sin estrellas"))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attribute("aviso", "Selecciona una calificación."))
+                .andExpect(flash().attribute("editandoResena", true));
+
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(4.0);
     }
 
     private Integer cerrada() {
