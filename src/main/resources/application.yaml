@@ -3,6 +3,10 @@ spring:
     import: optional:file:./config/application-local.yaml
   application:
     name: unimarket
+  servlet:
+    multipart:
+      max-file-size: 3MB
+      max-request-size: 4MB
   datasource:
     url: jdbc:sqlite:unimarket.db
     driver-class-name: org.sqlite.JDBC

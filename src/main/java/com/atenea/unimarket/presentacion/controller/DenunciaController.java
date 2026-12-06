@@ -1,0 +1,102 @@
+package com.atenea.unimarket.presentacion.controller;
+
+import java.io.IOException;
+import java.util.List;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import com.atenea.unimarket.datos.modelo.SolicitudCompra;
+import com.atenea.unimarket.datos.modelo.Usuario;
+import com.atenea.unimarket.negocio.DenunciaNoPermitidaException;
+import com.atenea.unimarket.negocio.DenunciaService;
+import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
+import com.atenea.unimarket.negocio.UsuarioService;
+import com.atenea.unimarket.presentacion.formulario.DenunciaFormulario;
+
+/** DENUNCIA-USR-H01: denunciar un incumplimiento de la contraparte con evidencia. */
+@Controller
+public class DenunciaController {
+
+    private final DenunciaService denuncias;
+    private final UsuarioService usuarios;
+
+    public DenunciaController(DenunciaService denuncias, UsuarioService usuarios) {
+        this.denuncias = denuncias;
+        this.usuarios = usuarios;
+    }
+
+    @GetMapping("/denuncias")
+    public String lista(@AuthenticationPrincipal OidcUser oidc, Model model) {
+        Usuario usuario = usuarioActual(oidc);
+        model.addAttribute("denuncias", denuncias.denunciasDe(usuario.getId()));
+        model.addAttribute("fecha", new SolicitudCompraController.FormatoFecha());
+        return "denuncia/lista";
+    }
+
+    @GetMapping("/denuncias/nueva")
+    public String nueva(@AuthenticationPrincipal OidcUser oidc,
+            @RequestParam(required = false) Integer solicitud, Model model) {
+        DenunciaFormulario formulario = new DenunciaFormulario();
+        formulario.setSolicitudId(solicitud);
+        return mostrarFormulario(model, usuarioActual(oidc), formulario, null);
+    }
+
+    @PostMapping("/denuncias")
+    public String registrar(@AuthenticationPrincipal OidcUser oidc,
+            @ModelAttribute("denuncia") DenunciaFormulario formulario, Model model,
+            RedirectAttributes redireccion) {
+        Usuario usuario = usuarioActual(oidc);
+        try {
+            if (formulario.getSolicitudId() == null) {
+                throw new DenunciaNoPermitidaException("Selecciona el servicio que quieres denunciar.");
+            }
+            MultipartFile imagen = formulario.getImagen();
+            boolean hayImagen = imagen != null && !imagen.isEmpty();
+            denuncias.registrar(formulario.getSolicitudId(), usuario.getId(), formulario.getMotivo(),
+                    formulario.getEvidenciaTexto(), hayImagen ? imagen.getBytes() : null,
+                    hayImagen ? imagen.getContentType() : null);
+            redireccion.addFlashAttribute("mensaje",
+                    "Tu denuncia quedó registrada. Quedó asociada al servicio y al perfil denunciado.");
+            return "redirect:/denuncias";
+        } catch (SolicitudNoEncontradaException noExiste) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        } catch (DenunciaNoPermitidaException noPermitida) {
+            return mostrarFormulario(model, usuario, formulario, noPermitida.getMessage());
+        } catch (DataIntegrityViolationException duplicada) {
+            // Dos envíos casi simultáneos: el UNIQUE (solicitud_id, denunciante_id) deja solo el primero.
+            return mostrarFormulario(model, usuario, formulario, "Ya denunciaste este servicio.");
+        } catch (IOException ilegible) {
+            return mostrarFormulario(model, usuario, formulario, "No se pudo leer la imagen. Intenta con otra.");
+        }
+    }
+
+    private String mostrarFormulario(Model model, Usuario usuario, DenunciaFormulario formulario, String aviso) {
+        List<SolicitudCompra> opciones = denuncias.historialDenunciable(usuario.getId()).stream()
+                .filter(s -> !denuncias.yaDenuncio(s.getId(), usuario.getId()))
+                .toList();
+        model.addAttribute("denuncia", formulario);
+        model.addAttribute("opciones", opciones);
+        model.addAttribute("usuarioId", usuario.getId());
+        if (aviso != null) {
+            model.addAttribute("aviso", aviso);
+        }
+        return "denuncia/nueva";
+    }
+
+    private Usuario usuarioActual(OidcUser oidc) {
+        return usuarios.buscarPorGoogleSub(oidc.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+    }
+}
