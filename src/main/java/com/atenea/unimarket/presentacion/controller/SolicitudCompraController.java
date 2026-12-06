@@ -27,6 +27,7 @@ import com.atenea.unimarket.datos.modelo.Servicio;
 import com.atenea.unimarket.datos.modelo.SolicitudCompra;
 import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.negocio.NotificacionService;
+import com.atenea.unimarket.negocio.ResenaService;
 import com.atenea.unimarket.negocio.ServicioService;
 import com.atenea.unimarket.negocio.SolicitudCompraService;
 import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
@@ -48,14 +49,17 @@ public class SolicitudCompraController {
     private final UsuarioService usuarios;
     private final NotificacionService notificaciones;
     private final DenunciaService denuncias;
+    private final ResenaService resenas;
 
     public SolicitudCompraController(SolicitudCompraService solicitudes, ServicioService servicios,
-            UsuarioService usuarios, NotificacionService notificaciones, DenunciaService denuncias) {
+            UsuarioService usuarios, NotificacionService notificaciones, DenunciaService denuncias,
+            ResenaService resenas) {
         this.solicitudes = solicitudes;
         this.servicios = servicios;
         this.usuarios = usuarios;
         this.notificaciones = notificaciones;
         this.denuncias = denuncias;
+        this.resenas = resenas;
     }
 
     /** Shows the published rate and weekly hours before the client sends the request. */
@@ -121,6 +125,9 @@ public class SolicitudCompraController {
         model.addAttribute("puedeFinalizar", esCliente && solicitud.getEstado() == EstadoSolicitud.ACTIVA);
         model.addAttribute("puedeDenunciar", denuncias.puedeDenunciar(solicitud, actual.getId()));
         model.addAttribute("yaDenuncio", denuncias.yaDenuncio(id, actual.getId()));
+        // RESEÑA-USR-H01: ambas partes pueden reseñar una vez que la solicitud está cerrada
+        model.addAttribute("puedeResenar", solicitud.getEstado() == EstadoSolicitud.CERRADA
+                && !resenas.yaReseno(id, actual.getId()));
         model.addAttribute("acuerdoFinal",
                 (solicitud.getEstado() == EstadoSolicitud.ACTIVA || solicitud.getEstado() == EstadoSolicitud.CERRADA)
                         ? ultimaPropuesta
