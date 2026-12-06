@@ -90,4 +90,10 @@ public class Resena {
     public Instant getFechaActualizacion() {
         return fechaActualizacion;
     }
+
+    public void actualizar(Integer calificacion, String comentario, Instant ahora) {
+        this.calificacion = calificacion;
+        this.comentario = comentario;
+        this.fechaActualizacion = ahora;
+    }
 }
