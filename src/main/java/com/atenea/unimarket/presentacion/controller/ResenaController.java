@@ -20,7 +20,7 @@ import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
 import com.atenea.unimarket.negocio.UsuarioService;
 import com.atenea.unimarket.presentacion.formulario.ResenaFormulario;
 
-/** RESEÑA-USR-H01: publicar una reseña desde el detalle de una solicitud cerrada. */
+/** RESEÑA-USR-H01 y H02: publicar o editar una reseña desde el detalle de una solicitud cerrada. */
 @Controller
 public class ResenaController {
 
@@ -55,6 +55,27 @@ public class ResenaController {
         return "redirect:/solicitudes/" + id;
     }
 
+    @PostMapping("/solicitudes/{id}/resena/editar")
+    public String editar(@AuthenticationPrincipal OidcUser oidc, @PathVariable Integer id,
+            @Validated @ModelAttribute("resena") ResenaFormulario formulario, BindingResult errores,
+            RedirectAttributes redireccion) {
+        if (errores.hasErrors()) {
+            redireccion.addFlashAttribute("aviso", errores.getAllErrors().get(0).getDefaultMessage());
+            redireccion.addFlashAttribute("editandoResena", true);
+            return "redirect:/solicitudes/" + id;
+        }
+        Usuario usuario = usuarioActual(oidc);
+        try {
+            resenas.editar(id, usuario.getId(), formulario.getCalificacion(), formulario.getComentario());
+            redireccion.addFlashAttribute("mensaje", "Tu reseña fue actualizada.");
+        } catch (SolicitudNoEncontradaException noExiste) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        } catch (ResenaNoPermitidaException noPermitida) {
+            redireccion.addFlashAttribute("aviso", noPermitida.getMessage());
+        }
+        return "redirect:/solicitudes/" + id;
+    }
+    
     private Usuario usuarioActual(OidcUser oidc) {
         return usuarios.buscarPorGoogleSub(oidc.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
