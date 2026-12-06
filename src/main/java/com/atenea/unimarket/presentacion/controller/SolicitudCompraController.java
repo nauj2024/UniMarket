@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.atenea.unimarket.datos.modelo.EstadoServicio;
 import com.atenea.unimarket.datos.modelo.EstadoSolicitud;
 import com.atenea.unimarket.datos.modelo.Propuesta;
+import com.atenea.unimarket.datos.modelo.Resena;
 import com.atenea.unimarket.datos.modelo.Servicio;
 import com.atenea.unimarket.datos.modelo.SolicitudCompra;
 import com.atenea.unimarket.datos.modelo.Usuario;
@@ -34,6 +36,7 @@ import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
 import com.atenea.unimarket.negocio.SolicitudNoPermitidaException;
 import com.atenea.unimarket.negocio.UsuarioService;
 import com.atenea.unimarket.presentacion.formulario.SolicitudFormulario;
+import com.atenea.unimarket.presentacion.formulario.ResenaFormulario;
 
 /** COMPRA-CLI-H01 / HU-04: request a service, follow the request, and let the offerer reject it. */
 @Controller
@@ -119,9 +122,13 @@ public class SolicitudCompraController {
         model.addAttribute("puedeRechazar", esOfertador && solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO);
         model.addAttribute("puedeRetirar", esCliente && solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO);
         model.addAttribute("puedeFinalizar", esCliente && solicitud.getEstado() == EstadoSolicitud.ACTIVA);
-        // RESEÑA-USR-H01: ambas partes pueden reseñar una vez que la solicitud está cerrada
-        model.addAttribute("puedeResenar", solicitud.getEstado() == EstadoSolicitud.CERRADA
-                && !resenas.yaReseno(id, actual.getId()));
+        // RESEÑA-USR-H01 y H02: si está cerrada, consulta si el usuario ya reseñó para permitir publicar o editar
+        Optional<Resena> miResena = solicitud.getEstado() == EstadoSolicitud.CERRADA
+                ? resenas.buscarDeAutor(id, actual.getId())
+                : Optional.empty();
+        model.addAttribute("puedeResenar", solicitud.getEstado() == EstadoSolicitud.CERRADA && miResena.isEmpty());
+        model.addAttribute("miResena", miResena.orElse(null));
+        model.addAttribute("resenaFormulario", miResena.map(ResenaFormulario::desde).orElseGet(ResenaFormulario::new));    
         model.addAttribute("acuerdoFinal",
                 (solicitud.getEstado() == EstadoSolicitud.ACTIVA || solicitud.getEstado() == EstadoSolicitud.CERRADA)
                         ? ultimaPropuesta
