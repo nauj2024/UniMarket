@@ -79,6 +79,30 @@
             <div th:if="${solicitud.estado.name() == 'CERRADA'}" class="alert theme-success mt-6" role="status">
                 <p><strong>Servicio finalizado y cerrado:</strong> Esta solicitud se encuentra cerrada de forma definitiva y no admite modificaciones posteriores. El historial de propuestas se conserva abajo para consulta.</p>
             </div>
+
+            <!-- RESEÑA DEL SERVICIO CERRADO (RESEÑA-USR-H01) -->
+            <form th:if="${puedeResenar}" th:action="@{/solicitudes/{id}/resena(id=${solicitud.id})}" method="post" class="mt-6">
+                <h3 class="h5 mb-4">Calificar a tu contraparte</h3>
+                <div class="mb-4">
+                    <label for="calificacion" class="form-label">Calificación (obligatoria)</label>
+                    <select id="calificacion" name="calificacion" class="form-control" required>
+                        <option value="" selected disabled>Selecciona de 1 a 5</option>
+                        <option value="5">5 · Excelente</option>
+                        <option value="4">4 · Buena</option>
+                        <option value="3">3 · Regular</option>
+                        <option value="2">2 · Mala</option>
+                        <option value="1">1 · Muy mala</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label for="comentario" class="form-label">Comentario (opcional)</label>
+                    <textarea id="comentario" name="comentario" class="form-control" rows="3" maxlength="1000"></textarea>
+                </div>
+                <button type="submit" class="btn btn-success fw-bold">Publicar reseña</button>
+            </form>
+            <p th:if="${solicitud.estado.name() == 'CERRADA' and !puedeResenar}" class="text-muted mt-6 mb-0">
+                Ya publicaste tu reseña de este servicio.
+            </p>
         </section>
         <section class="panel" aria-labelledby="historial">
             <h2 id="historial">Propuestas</h2>
