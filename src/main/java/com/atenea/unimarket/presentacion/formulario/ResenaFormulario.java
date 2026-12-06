@@ -1,5 +1,6 @@
 package com.atenea.unimarket.presentacion.formulario;
 
+import com.atenea.unimarket.datos.modelo.Resena;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -16,7 +17,11 @@ public class ResenaFormulario {
     @Size(max = 1000, message = "El comentario no puede superar los 1000 caracteres.")
     private String comentario;
 
-    public ResenaFormulario() {
+    public static ResenaFormulario desde(Resena resena) {
+        ResenaFormulario formulario = new ResenaFormulario();
+        formulario.setCalificacion(resena.getCalificacion());
+        formulario.setComentario(resena.getComentario());
+        return formulario;
     }
 
     public Integer getCalificacion() {
