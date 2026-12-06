@@ -213,7 +213,34 @@ class DenunciaServiceTests {
         return propuestaRepository.findFirstBySolicitudIdOrderByNumeroRondaDesc(solicitudId).orElseThrow().getId();
     }
 
+    private SolicitudCompra solicitud(Integer id) {
+        return solicitudRepository.findById(id).orElseThrow();
+    }
+
     private List<Integer> ids(List<SolicitudCompra> lista) {
         return lista.stream().map(SolicitudCompra::getId).toList();
+    }
+
+        @Test
+    void puedeDenunciarSoloUnServicioActivoOCerradoSinDenunciaPrevia() {
+        Integer activa = activa(publicar("Cálculo I"));
+        Integer enNegociacion = solicitudes.crear(betoId, publicar("Álgebra"), null).getId();
+
+        assertThat(denuncias.puedeDenunciar(solicitud(enNegociacion), betoId)).isFalse();
+        assertThat(denuncias.puedeDenunciar(solicitud(activa), betoId)).isTrue();
+
+        denuncias.registrar(activa, betoId, "No se presentó", "Capturas", null, null);
+
+        assertThat(denuncias.puedeDenunciar(solicitud(activa), betoId)).isFalse();
+        assertThat(denuncias.puedeDenunciar(solicitud(activa), anaId)).isTrue();
+    }
+
+    @Test
+    void soloElDenuncianteConsultaSuDenuncia() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+        Denuncia denuncia = denuncias.registrar(solicitudId, betoId, "No se presentó", "Capturas", null, null);
+
+        assertThat(denuncias.deDenunciante(denuncia.getId(), betoId)).isPresent();
+        assertThat(denuncias.deDenunciante(denuncia.getId(), anaId)).isEmpty();
     }
 }

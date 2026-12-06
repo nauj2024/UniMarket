@@ -183,6 +183,60 @@ class DenunciaControllerTests {
     }
 
     @Test
+    void laSolicitudOfreceDenunciarSoloCuandoEstaActivaOCerrada() throws Exception {
+        Integer solicitudId = solicitudes.crear(betoId, servicioId, null).getId();
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Denunciar un incumplimiento"))));
+
+        solicitudes.aceptar(solicitudId, anaId, vigente(solicitudId));
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(content().string(containsString(
+                        "href=\"/denuncias/nueva?solicitud=" + solicitudId + "\"")));
+        mvc.perform(get("/solicitudes/" + solicitudId).with(ana()))
+                .andExpect(content().string(containsString("Denunciar un incumplimiento")));
+
+        enviar(solicitudId).andExpect(redirectedUrl("/denuncias"));
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(content().string(containsString("Ya denunciaste este servicio")))
+                .andExpect(content().string(not(containsString("Denunciar un incumplimiento"))));
+        mvc.perform(get("/solicitudes/" + solicitudId).with(ana()))
+                .andExpect(content().string(containsString("Denunciar un incumplimiento")));
+    }
+
+    @Test
+    void soloElDenuncianteVeLaImagenDeSuEvidencia() throws Exception {
+        Integer solicitudId = cerrada();
+        MockMultipartFile imagen = new MockMultipartFile("imagen", "evidencia.png", "image/png",
+                new byte[] { 1, 2, 3 });
+        mvc.perform(multipart("/denuncias").file(imagen)
+                .param("solicitudId", solicitudId.toString())
+                .param("motivo", "No se presentó")
+                .with(beto()).with(csrf()))
+                .andExpect(redirectedUrl("/denuncias"));
+        Integer denunciaId = denunciaRepository.findAll().getFirst().getId();
+
+        mvc.perform(get("/denuncias/" + denunciaId + "/imagen").with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"))
+                .andExpect(content().bytes(new byte[] { 1, 2, 3 }));
+        mvc.perform(get("/denuncias/" + denunciaId + "/imagen").with(ana()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/denuncias").with(beto()))
+                .andExpect(content().string(containsString("/denuncias/" + denunciaId + "/imagen")));
+    }
+
+    @Test
+    void unaDenunciaSinImagenNoTieneImagenQueMostrar() throws Exception {
+        Integer solicitudId = cerrada();
+        enviar(solicitudId).andExpect(redirectedUrl("/denuncias"));
+        Integer denunciaId = denunciaRepository.findAll().getFirst().getId();
+
+        mvc.perform(get("/denuncias/" + denunciaId + "/imagen").with(beto()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void noSePuedeDenunciarDosVecesElMismoServicio() throws Exception {
         Integer solicitudId = cerrada();
         enviar(solicitudId).andExpect(redirectedUrl("/denuncias"));

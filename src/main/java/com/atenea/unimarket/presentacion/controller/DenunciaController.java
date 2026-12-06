@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
 
 import com.atenea.unimarket.datos.modelo.SolicitudCompra;
 import com.atenea.unimarket.datos.modelo.Usuario;
@@ -24,6 +27,7 @@ import com.atenea.unimarket.negocio.DenunciaService;
 import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
 import com.atenea.unimarket.negocio.UsuarioService;
 import com.atenea.unimarket.presentacion.formulario.DenunciaFormulario;
+import com.atenea.unimarket.datos.modelo.Denuncia;
 
 /** DENUNCIA-USR-H01: denunciar un incumplimiento de la contraparte con evidencia. */
 @Controller
@@ -51,6 +55,18 @@ public class DenunciaController {
         DenunciaFormulario formulario = new DenunciaFormulario();
         formulario.setSolicitudId(solicitud);
         return mostrarFormulario(model, usuarioActual(oidc), formulario, null);
+    }
+
+    /** La imagen de evidencia solo la ve quien presentó la denuncia. */
+    @GetMapping("/denuncias/{id}/imagen")
+    public ResponseEntity<byte[]> imagen(@AuthenticationPrincipal OidcUser oidc, @PathVariable Integer id) {
+        Denuncia denuncia = denuncias.deDenunciante(id, usuarioActual(oidc).getId())
+                .filter(d -> d.getEvidenciaImagen() != null)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(denuncia.getEvidenciaImagenTipo()))
+                .header("X-Content-Type-Options", "nosniff")
+                .body(denuncia.getEvidenciaImagen());
     }
 
     @PostMapping("/denuncias")

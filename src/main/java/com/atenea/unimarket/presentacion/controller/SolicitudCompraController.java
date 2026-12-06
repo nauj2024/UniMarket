@@ -32,6 +32,7 @@ import com.atenea.unimarket.negocio.SolicitudCompraService;
 import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
 import com.atenea.unimarket.negocio.SolicitudNoPermitidaException;
 import com.atenea.unimarket.negocio.UsuarioService;
+import com.atenea.unimarket.negocio.DenunciaService;
 import com.atenea.unimarket.presentacion.formulario.SolicitudFormulario;
 
 /** COMPRA-CLI-H01 / HU-04: request a service, follow the request, and let the offerer reject it. */
@@ -46,13 +47,15 @@ public class SolicitudCompraController {
     private final ServicioService servicios;
     private final UsuarioService usuarios;
     private final NotificacionService notificaciones;
+    private final DenunciaService denuncias;
 
     public SolicitudCompraController(SolicitudCompraService solicitudes, ServicioService servicios,
-            UsuarioService usuarios, NotificacionService notificaciones) {
+            UsuarioService usuarios, NotificacionService notificaciones, DenunciaService denuncias) {
         this.solicitudes = solicitudes;
         this.servicios = servicios;
         this.usuarios = usuarios;
         this.notificaciones = notificaciones;
+        this.denuncias = denuncias;
     }
 
     /** Shows the published rate and weekly hours before the client sends the request. */
@@ -116,6 +119,8 @@ public class SolicitudCompraController {
         model.addAttribute("puedeRechazar", esOfertador && solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO);
         model.addAttribute("puedeRetirar", esCliente && solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO);
         model.addAttribute("puedeFinalizar", esCliente && solicitud.getEstado() == EstadoSolicitud.ACTIVA);
+        model.addAttribute("puedeDenunciar", denuncias.puedeDenunciar(solicitud, actual.getId()));
+        model.addAttribute("yaDenuncio", denuncias.yaDenuncio(id, actual.getId()));
         model.addAttribute("acuerdoFinal",
                 (solicitud.getEstado() == EstadoSolicitud.ACTIVA || solicitud.getEstado() == EstadoSolicitud.CERRADA)
                         ? ultimaPropuesta

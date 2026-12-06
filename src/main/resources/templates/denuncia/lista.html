@@ -39,8 +39,12 @@
             <dt th:if="${d.evidenciaTexto != null}">Evidencia en texto</dt>
             <dd th:if="${d.evidenciaTexto != null}" th:text="${d.evidenciaTexto}">Texto</dd>
             <dt th:if="${d.evidenciaImagen != null}">Evidencia en imagen</dt>
-            <dd th:if="${d.evidenciaImagen != null}">Imagen adjunta (<span th:text="${d.evidenciaImagenTipo}">image/png</span>)</dd>
+            <dd th:if="${d.evidenciaImagen != null}">
+                <img th:src="@{/denuncias/{id}/imagen(id=${d.id})}" alt="Imagen de evidencia adjunta"
+                     style="max-width: 100%; height: auto;">
+            </dd>
         </dl>
+        <a th:href="@{/solicitudes/{id}(id=${d.solicitud.id})}">Ver la solicitud</a>
     </section>
 </main>
 <script th:replace="~{fragmentos/bootstrap :: scripts}"></script>

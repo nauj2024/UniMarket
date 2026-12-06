@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +46,19 @@ public class DenunciaService {
     @Transactional(readOnly = true)
     public boolean yaDenuncio(Integer solicitudId, Integer usuarioId) {
         return denuncias.existsBySolicitudIdAndDenuncianteId(solicitudId, usuarioId);
+    }
+
+    /** Si el usuario puede denunciar esta solicitud: está activa o cerrada y aún no la ha denunciado. */
+    @Transactional(readOnly = true)
+    public boolean puedeDenunciar(SolicitudCompra solicitud, Integer usuarioId) {
+        return DENUNCIABLES.contains(solicitud.getEstado()) && !yaDenuncio(solicitud.getId(), usuarioId);
+    }
+
+    /** Una denuncia por su id, solo si la presentó ese usuario. */
+    @Transactional(readOnly = true)
+    public Optional<Denuncia> deDenunciante(Integer denunciaId, Integer usuarioId) {
+        return denuncias.findById(denunciaId)
+                .filter(d -> d.getDenunciante().getId().equals(usuarioId));
     }
 
     /** Denuncias que el usuario ha presentado, de la más reciente a la más antigua. */
