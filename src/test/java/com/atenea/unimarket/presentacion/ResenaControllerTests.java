@@ -115,7 +115,6 @@ class ResenaControllerTests {
                 .andExpect(content().string(containsString("Ya calificaste este servicio")))
                 .andExpect(content().string(containsString("Editar mi reseña")));
     }
-    }
 
     @Test
     void publicarConCsrfConfirmaYRedirigeALaSolicitud() throws Exception {

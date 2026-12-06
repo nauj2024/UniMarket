@@ -165,14 +165,14 @@ class ResenaServiceTests {
 
         assertThat(resenas.buscarDeAutor(solicitudId, betoId)).isPresent();
         assertThat(resenas.buscarDeAutor(solicitudId, anaId)).isEmpty();
-        assertThat(original.getFechaActualizacion()).isNull();
+        assertThat(original.getFechaActualizacion()).isEqualTo(original.getFechaPublicacion());
 
         Resena editada = resenas.editar(solicitudId, betoId, 5, "  Excelente servicio.  ");
 
         assertThat(editada.getId()).isEqualTo(original.getId());
         assertThat(editada.getCalificacion()).isEqualTo(5);
         assertThat(editada.getComentario()).isEqualTo("Excelente servicio.");
-        assertThat(editada.getFechaActualizacion()).isNotNull();
+        assertThat(editada.getFechaActualizacion()).isAfterOrEqualTo(original.getFechaPublicacion());
         assertThat(resenaRepository.count()).isEqualTo(1);
         assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
 
