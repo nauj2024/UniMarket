@@ -84,11 +84,16 @@ public class ResenaService {
      */
     @Transactional
     public List<Resena> nuevasPara(Integer usuarioId) {
-        List<Resena> nuevas = resenas.findByResenadoIdAndFechaVistaIsNullOrderByFechaPublicacionDesc(usuarioId);
+        List<Resena> nuevas = pendientesDe(usuarioId);
         Instant ahora = Instant.now(reloj);
         nuevas.forEach(resena -> resena.marcarVista(ahora));
-        resenas.saveAll(nuevas);
         return nuevas;
+    }
+
+    /** Las mismas reseñas que {@link #nuevasPara}, sin marcarlas como vistas. */
+    @Transactional(readOnly = true)
+    public List<Resena> pendientesDe(Integer usuarioId) {
+        return resenas.findByResenadoIdAndFechaVistaIsNullOrderByFechaPublicacionDesc(usuarioId);
     }
 
     /** Reseñas recibidas por el usuario, de la más reciente a la más antigua. */

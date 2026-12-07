@@ -31,6 +31,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -128,13 +129,13 @@ class InicioControllerTests {
                 .andExpect(content().string(containsString("/solicitudes/" + negociando)))
                 .andExpect(content().string(containsString("/solicitudes/" + activa)))
                 .andExpect(content().string(not(containsString("/solicitudes/" + cerrada + "\""))))
-                .andExpect(content().string(containsString("Te contrató Beto")))
+                .andExpect(content().string(containsString("Cliente: Beto")))
                 .andExpect(content().string(containsString("Te toca responder.")));
 
         mvc.perform(get("/").with(beto()))
                 .andExpect(content().string(containsString("/solicitudes/" + negociando)))
                 .andExpect(content().string(containsString("/solicitudes/" + activa)))
-                .andExpect(content().string(containsString("Contrataste a Ana")))
+                .andExpect(content().string(containsString("Ofertador: Ana")))
                 .andExpect(content().string(containsString("Esperando respuesta de la contraparte.")))
                 .andExpect(content().string(not(containsString("Te toca responder."))));
     }
@@ -179,6 +180,20 @@ class InicioControllerTests {
 
         // Siguen disponibles en el perfil
         mvc.perform(get("/perfiles/" + anaId).with(ana()))
+                .andExpect(content().string(containsString("Explica muy bien.")));
+    }
+
+    @Test
+    void unHeadNoMarcaLasResenasComoVistas() throws Exception {
+        Integer solicitudId = solicitudes.crear(betoId, publicar("Cálculo I"), null).getId();
+        solicitudes.aceptar(solicitudId, anaId, vigente(solicitudId));
+        solicitudes.confirmarFinalizacion(solicitudId, betoId);
+        resenas.publicar(solicitudId, betoId, 5, "Explica muy bien.");
+
+        mvc.perform(head("/").with(ana())).andExpect(status().isOk());
+        assertThat(resenaRepository.findAll()).allSatisfy(r -> assertThat(r.getFechaVista()).isNull());
+
+        mvc.perform(get("/").with(ana()))
                 .andExpect(content().string(containsString("Explica muy bien.")));
     }
 

@@ -22,7 +22,7 @@
                 <div class="service-row">
                     <h3><a th:href="@{/solicitudes/{id}(id=${s.id})}" th:text="${s.servicio.titulo}">Servicio</a></h3>
                     <p class="service-meta">
-                        <span th:text="${enCurso.esCliente()} ? 'Contrataste a ' + ${s.servicio.ofertador.nombre} : 'Te contrató ' + ${s.cliente.nombre}">Contrataste a Nombre</span> ·
+                        <span th:text="${enCurso.esCliente()} ? 'Ofertador: ' + ${s.servicio.ofertador.nombre} : 'Cliente: ' + ${s.cliente.nombre}">Ofertador: Nombre</span> ·
                         <span th:text="${s.estado.name() == 'NEGOCIANDO'} ? 'En negociación' : 'Activa'">En negociación</span> ·
                         Última actividad: <span th:text="${fecha.texto(s.fechaUltimaActividad)}">3 de noviembre de 2026, 12:00</span>
                     </p>

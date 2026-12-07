@@ -45,10 +45,9 @@ public class Resena {
     @Column(name = "fecha_actualizacion", nullable = false)
     private Instant fechaActualizacion;
 
-        /** Cuándo el reseñado la vio en su inicio; {@code null} mientras sea nueva para él. */
+    /** Cuándo el reseñado la vio en su inicio; {@code null} mientras sea nueva para él. */
     @Column(name = "fecha_vista")
     private Instant fechaVista;
-
 
     protected Resena() {
     }
@@ -96,7 +95,7 @@ public class Resena {
         return fechaActualizacion;
     }
 
-        public Instant getFechaVista() {
+    public Instant getFechaVista() {
         return fechaVista;
     }
 
