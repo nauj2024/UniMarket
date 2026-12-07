@@ -24,12 +24,14 @@ import com.atenea.unimarket.datos.modelo.SolicitudCompra;
 import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.negocio.DenunciaNoPermitidaException;
 import com.atenea.unimarket.negocio.DenunciaService;
-import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
 import com.atenea.unimarket.negocio.UsuarioService;
 import com.atenea.unimarket.presentacion.formulario.DenunciaFormulario;
 import com.atenea.unimarket.datos.modelo.Denuncia;
 
-/** DENUNCIA-USR-H01: denunciar un incumplimiento de la contraparte con evidencia. */
+/**
+ * DENUNCIA-USR-H01: denunciar un incumplimiento de la contraparte con evidencia.
+ * DENUNCIA-USR-H02: avisar en el formulario cuando la denuncia es ajena, duplicada o sobre un servicio inexistente.
+ */
 @Controller
 public class DenunciaController {
 
@@ -52,9 +54,17 @@ public class DenunciaController {
     @GetMapping("/denuncias/nueva")
     public String nueva(@AuthenticationPrincipal OidcUser oidc,
             @RequestParam(required = false) Integer solicitud, Model model) {
+        Usuario usuario = usuarioActual(oidc);
         DenunciaFormulario formulario = new DenunciaFormulario();
-        formulario.setSolicitudId(solicitud);
-        return mostrarFormulario(model, usuarioActual(oidc), formulario, null);
+        String aviso = null;
+        if (solicitud != null) {
+            // DENUNCIA-USR-H02: un servicio ajeno, ya denunciado o inexistente no se preselecciona; se avisa de una vez.
+            aviso = denuncias.motivoDeRechazo(solicitud, usuario.getId()).orElse(null);
+            if (aviso == null) {
+                formulario.setSolicitudId(solicitud);
+            }
+        }
+        return mostrarFormulario(model, usuario, formulario, aviso);
     }
 
     /** La imagen de evidencia solo la ve quien presentó la denuncia. */
@@ -86,8 +96,6 @@ public class DenunciaController {
             redireccion.addFlashAttribute("mensaje",
                     "Tu denuncia quedó registrada. Quedó asociada al servicio y al perfil denunciado.");
             return "redirect:/denuncias";
-        } catch (SolicitudNoEncontradaException noExiste) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         } catch (DenunciaNoPermitidaException noPermitida) {
             return mostrarFormulario(model, usuario, formulario, noPermitida.getMessage());
         } catch (DataIntegrityViolationException duplicada) {
