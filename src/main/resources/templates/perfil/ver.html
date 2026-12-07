@@ -51,14 +51,14 @@
                 <!-- RESEÑAS RECIBIDAS (RESEÑA-USR-H01) -->
                 <section class="panel" aria-labelledby="resenas">
                     <h2 id="resenas">Reseñas</h2>
-                    <p th:if="${promedioCalificacion != null}" class="service-meta">
+                    <p th:if="${promedioCalificacion != null}" class="service-meta review-average">
                         Calificación promedio:
                         <strong th:text="${#numbers.formatDecimal(promedioCalificacion, 1, 1)} + ' / 5'">4,5 / 5</strong>
                         (<span th:text="${#lists.size(resenas)}">2</span> reseñas)
                     </p>
                     <ul th:unless="${#lists.isEmpty(resenas)}" class="service-list">
                         <li th:each="resena : ${resenas}">
-                            <div class="service-row">
+                            <div class="service-row review-row">
                                 <h3>
                                     <span th:text="${resena.calificacion} + ' / 5'">5 / 5</span>
                                     <span th:if="${#sets.contains(resenasEnRevision, resena.id)}"
