@@ -1,5 +1,6 @@
 package com.atenea.unimarket.negocio;
 
+
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
@@ -34,6 +35,7 @@ import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.datos.repositorio.CategoriaRepository;
 import com.atenea.unimarket.datos.repositorio.ServicioRepository;
 import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
+import com.atenea.unimarket.datos.modelo.Sancion;
 
 @Service
 public class ServicioService {
@@ -53,14 +55,16 @@ public class ServicioService {
     private final NegociacionesEnCurso negociaciones;
     private final Clock reloj;
     private final TransactionTemplate transaccion;
+    private final SancionService sanciones;    
 
     public ServicioService(ServicioRepository servicios, UsuarioRepository usuarios,
-            CategoriaRepository categorias, NegociacionesEnCurso negociaciones, Clock reloj,
+            CategoriaRepository categorias, NegociacionesEnCurso negociaciones,SancionService sanciones, Clock reloj,
             PlatformTransactionManager transacciones) {
         this.servicios = servicios;
         this.usuarios = usuarios;
         this.categorias = categorias;
         this.negociaciones = negociaciones;
+        this.sanciones = sanciones;        
         this.reloj = reloj;
         this.transaccion = new TransactionTemplate(transacciones);
     }
@@ -86,6 +90,12 @@ public class ServicioService {
      * rolled-back transaction: the earlier publication, a missing category or a missing offerer.
      */
     public Servicio publicar(Integer ofertadorId, DatosServicio datos, UUID clave) {
+        
+        Optional<Sancion> suspension = sanciones.suspensionVigente(ofertadorId);
+        if (suspension.isPresent()) {
+            throw new PublicacionSuspendidaException(suspension.get().getFechaFin());
+        }
+                
         if (datos.categoriaId() == null) {
             throw new CategoriaNoEncontradaException();
         }

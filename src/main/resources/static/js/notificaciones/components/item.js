@@ -11,6 +11,7 @@ const types = {
     ACUERDO_CONFIRMADO: { title: 'Acuerdo confirmado', theme: 'primary', icon: 'check' },
     SOLICITUD_RECHAZADA: { title: 'Negociación cancelada', theme: 'secondary', icon: 'close' },
     SERVICIO_FINALIZADO: { title: 'Servicio finalizado', theme: 'success', icon: 'check' },
+    SANCION_APLICADA: { title: 'Sanción aplicada', theme: 'warning', icon: 'close' },
 };
 const dateFormat = new Intl.DateTimeFormat('es-CO', {
     day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota',
