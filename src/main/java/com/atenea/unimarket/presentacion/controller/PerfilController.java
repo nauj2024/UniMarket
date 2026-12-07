@@ -171,6 +171,8 @@ public class PerfilController {
         // RESEÑA-USR-H01: reputación del perfil
         model.addAttribute("promedioCalificacion", resenas.promedioDe(usuarioId));
         model.addAttribute("resenas", resenas.resenasDe(usuarioId));
+        // RESEÑA-USR-H03: marca "En revisión" por denuncia activa sobre la misma solicitud
+        model.addAttribute("resenasEnRevision", resenas.enRevisionDe(usuarioId));
         model.addAttribute("fecha", new SolicitudCompraController.FormatoFecha());
         return "perfil/ver";
     }

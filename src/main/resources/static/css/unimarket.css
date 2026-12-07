@@ -224,6 +224,16 @@ abbr[title="obligatorio"] { color: var(--um-error); text-decoration: none; curso
 .service-rate { grid-column: 2; grid-row: 1 / span 2; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .service-rate small { display: block; color: var(--unal-gray); font-size: .8125rem; font-weight: 400; }
 
+/* Received reviews: average up top, then one column per review so the comment uses the full width. */
+.review-summary { display: flex; align-items: baseline; gap: .5rem; margin: 0 0 1rem; color: var(--unal-gray); }
+.review-summary strong { color: var(--um-ink); font-size: 2rem; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.service-row.review-row { grid-template-columns: 1fr; }
+.review-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; }
+.review-stars { color: var(--unal-green-ink); font-size: 1.125rem; line-height: 1; letter-spacing: .1em; white-space: nowrap; }
+.review-stars-off { color: var(--unal-gray); }
+.review-row .service-meta a { text-decoration: underline; }
+.review-comment { max-width: 65ch; margin: .25rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+
 @media (width < 576px) {
     .service-row { grid-template-columns: 1fr; }
     .service-rate { grid-column: 1; grid-row: auto; text-align: left; }

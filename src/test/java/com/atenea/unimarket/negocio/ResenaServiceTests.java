@@ -6,8 +6,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.atenea.unimarket.datos.modelo.Resena;
+import com.atenea.unimarket.datos.repositorio.DenunciaRepository;
 import com.atenea.unimarket.datos.repositorio.NotificacionRepository;
 import com.atenea.unimarket.datos.repositorio.PerfilRepository;
 import com.atenea.unimarket.datos.repositorio.PropuestaRepository;
@@ -19,7 +21,7 @@ import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** RESEÑA-USR-H01: una prueba por criterio de aceptación. */
+/** RESEÑA-USR-H01 y RESEÑA-USR-H03: una prueba por criterio de aceptación. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:sqlite:target/resena-service-test.db")
 class ResenaServiceTests {
 
@@ -36,7 +38,16 @@ class ResenaServiceTests {
     ServicioService catalogo;
 
     @Autowired
+    DenunciaService denuncias;
+
+    @Autowired
     ResenaRepository resenaRepository;
+
+    @Autowired
+    DenunciaRepository denunciaRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Autowired
     NotificacionRepository notificacionRepository;
@@ -64,6 +75,7 @@ class ResenaServiceTests {
     @BeforeEach
     void preparar() {
         resenaRepository.deleteAll();
+        denunciaRepository.deleteAll();
         notificacionRepository.deleteAll();
         propuestaRepository.deleteAll();
         solicitudRepository.deleteAll();
@@ -155,6 +167,86 @@ class ResenaServiceTests {
         assertThat(resenas.yaReseno(solicitudId, betoId)).isTrue();
         assertThat(resenas.yaReseno(solicitudId, anaId)).isFalse();
         assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
+    }
+
+    // RESEÑA-USR-H03, criterio 1 y 2: la denuncia activa no impide publicar y la reseña queda "en revisión"
+    @Test
+    void conDenunciaActivaContraLaContraparteSePublicaEnRevision() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+        denunciar(solicitudId, betoId);
+
+        Resena resena = resenas.publicar(solicitudId, betoId, 2, "No llegó a dos sesiones.");
+
+        assertThat(resena.getResenado().getId()).isEqualTo(anaId);
+        assertThat(resena.getSolicitud().getId()).isEqualTo(solicitudId);
+        assertThat(resena.getSolicitud().getServicio().getTitulo()).isEqualTo("Cálculo I");
+        assertThat(resenas.resenasDe(anaId)).extracting(Resena::getId).containsExactly(resena.getId());
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(2.0);
+        assertThat(resenas.enRevisionDe(anaId)).containsExactly(resena.getId());
+        assertThat(resenas.enRevisionDe(betoId)).isEmpty();
+    }
+
+    // RESEÑA-USR-H03: sin denuncia no hay marca
+    @Test
+    void sinDenunciaLaResenaNoEstaEnRevision() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+
+        Resena resena = resenas.publicar(solicitudId, betoId, 5, null);
+
+        assertThat(resenas.resenasDe(anaId)).extracting(Resena::getId).containsExactly(resena.getId());
+        assertThat(resenas.enRevisionDe(anaId)).isEmpty();
+    }
+
+    // RESEÑA-USR-H03: la denuncia contra quien reseña no marca su reseña, sí la que recibe
+    @Test
+    void laDenunciaContraElAutorNoMarcaLaResenaQueEscribio() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+        denunciar(solicitudId, anaId);
+
+        Resena deBeto = resenas.publicar(solicitudId, betoId, 4, null);
+        Resena deAna = resenas.publicar(solicitudId, anaId, 1, null);
+
+        assertThat(resenas.enRevisionDe(anaId)).doesNotContain(deBeto.getId()).isEmpty();
+        assertThat(resenas.enRevisionDe(betoId)).containsExactly(deAna.getId());
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(4.0);
+        assertThat(resenas.promedioDe(betoId)).isEqualTo(1.0);
+    }
+
+    // RESEÑA-USR-H03: una denuncia por otra solicitud del mismo servicio no marca la reseña
+    @Test
+    void laDenunciaPorOtraSolicitudDelMismoServicioNoMarcaLaResena() {
+        Integer servicioId = publicar("Cálculo I");
+        Integer deCarla = solicitudes.crear(carlaId, servicioId, null).getId();
+        Integer deBeto = cerrada(servicioId);
+        // Dato sintético: otra experiencia del mismo servicio, con Carla, que se pueda denunciar.
+        jdbc.update("UPDATE solicitud_compra SET estado = 'CERRADA' WHERE id = ?", deCarla);
+        denunciar(deCarla, carlaId);
+
+        Resena resena = resenas.publicar(deBeto, betoId, 3, null);
+
+        assertThat(denunciaRepository.count()).isEqualTo(1);
+        assertThat(resenas.enRevisionDe(anaId)).doesNotContain(resena.getId()).isEmpty();
+    }
+
+    // RESEÑA-USR-H03: la marca se calcula al mostrar y desaparece cuando la denuncia queda RESUELTA
+    @Test
+    void alResolverseLaDenunciaLaMarcaDesapareceSinCambiarLaResena() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+        Integer denunciaId = denunciar(solicitudId, betoId);
+        Resena resena = resenas.publicar(solicitudId, betoId, 2, null);
+        assertThat(resenas.enRevisionDe(anaId)).containsExactly(resena.getId());
+
+        // No hay moderación todavía: se simula la resolución directamente en la base de datos.
+        jdbc.update("UPDATE denuncia SET estado = 'RESUELTA' WHERE id = ?", denunciaId);
+
+        assertThat(resenas.enRevisionDe(anaId)).isEmpty();
+        assertThat(resenas.resenasDe(anaId)).extracting(Resena::getId).containsExactly(resena.getId());
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(2.0);
+    }
+
+    private Integer denunciar(Integer solicitudId, Integer denuncianteId) {
+        return denuncias.registrar(solicitudId, denuncianteId, "Incumplió lo acordado.",
+                "No se presentó a las sesiones.", null, null).getId();
     }
 
     private Integer publicar(String titulo) {
