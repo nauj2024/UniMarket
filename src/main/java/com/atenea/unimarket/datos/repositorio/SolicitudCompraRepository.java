@@ -27,12 +27,15 @@ public interface SolicitudCompraRepository extends JpaRepository<SolicitudCompra
 
     List<SolicitudCompra> findByClienteIdAndEstadoOrderByFechaCreacionAsc(Integer clienteId, EstadoSolicitud estado);
 
-    /** Solicitudes en las que el usuario participa como cliente u ofertador, en los estados indicados. */
+    /**
+     * Solicitudes en las que el usuario participa como cliente u ofertador, en los estados indicados; la de
+     * actividad más reciente primero y, a igual actividad, la de mayor id.
+     */
     @Query("""
             select s from SolicitudCompra s
             where s.estado in :estados
               and (s.cliente.id = :usuarioId or s.servicio.ofertador.id = :usuarioId)
-            order by s.fechaUltimaActividad desc
+            order by s.fechaUltimaActividad desc, s.id desc
             """)
     List<SolicitudCompra> participadasPor(@Param("usuarioId") Integer usuarioId,
             @Param("estados") Collection<EstadoSolicitud> estados);

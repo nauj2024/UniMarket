@@ -10,10 +10,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.atenea.unimarket.datos.modelo.Denuncia;
+import com.atenea.unimarket.datos.modelo.EstadoDenuncia;
 import com.atenea.unimarket.datos.modelo.EstadoSolicitud;
 import com.atenea.unimarket.datos.modelo.SolicitudCompra;
 import com.atenea.unimarket.datos.modelo.Usuario;
 import com.atenea.unimarket.datos.repositorio.DenunciaRepository;
+import com.atenea.unimarket.datos.repositorio.DenunciaResumen;
 import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
 
 /** DENUNCIA-USR-H01: registrar denuncias de incumplimiento con evidencia sobre servicios activos o cerrados. */
@@ -65,6 +67,24 @@ public class DenunciaService {
     @Transactional(readOnly = true)
     public List<Denuncia> denunciasDe(Integer usuarioId) {
         return denuncias.findByDenuncianteIdOrderByFechaRegistroDesc(usuarioId);
+    }
+
+    /** INICIO-USR-H01: denuncias activas que el usuario presentó, sin su evidencia. */
+    @Transactional(readOnly = true)
+    public List<DenunciaResumen> activasPresentadasPor(Integer usuarioId) {
+        return denuncias.resumenesPresentadas(usuarioId, EstadoDenuncia.ACTIVA);
+    }
+
+    /** INICIO-USR-H01: denuncias activas en contra del usuario, sin su evidencia. */
+    @Transactional(readOnly = true)
+    public List<DenunciaResumen> activasRecibidasPor(Integer usuarioId) {
+        return denuncias.resumenesRecibidas(usuarioId, EstadoDenuncia.ACTIVA);
+    }
+
+    /** INICIO-USR-H01: resumen de una denuncia, solo para su denunciante o su denunciado. */
+    @Transactional(readOnly = true)
+    public Optional<DenunciaResumen> resumenParaParte(Integer denunciaId, Integer usuarioId) {
+        return denuncias.resumenParaParte(denunciaId, usuarioId);
     }
 
     /**
