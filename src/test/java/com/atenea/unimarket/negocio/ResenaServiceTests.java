@@ -142,7 +142,7 @@ class ResenaServiceTests {
         assertThat(resenas.promedioDe(carlaId)).isNull();
         assertThat(resenas.resenasDe(carlaId)).isEmpty();
     }
-   
+
     // Criterio 4
     @Test
     void noSePublicaMasDeUnaResenaDelMismoAutorParaLaMismaSolicitud() {
@@ -198,6 +198,16 @@ class ResenaServiceTests {
         assertThatThrownBy(() -> resenas.editar(solicitudId, betoId, 0, null))
                 .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("entre 1 y 5");
         assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
+    }
+
+    // RESEÑA-USR-H02: la edición también exige una solicitud cerrada
+    @Test
+    void noSePuedeEditarSiLaSolicitudNoEstaCerrada() {
+        Integer solicitudId = solicitudes.crear(betoId, publicar("Cálculo I"), null).getId();
+
+        assertThatThrownBy(() -> resenas.editar(solicitudId, betoId, 4, "Nuevo comentario."))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("cerrado");
+        assertThat(resenaRepository.count()).isZero();
     }
 
     private Integer publicar(String titulo) {

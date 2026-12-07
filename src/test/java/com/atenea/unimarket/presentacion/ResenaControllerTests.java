@@ -149,7 +149,8 @@ class ResenaControllerTests {
         mvc.perform(post("/solicitudes/" + solicitudId + "/resena").with(beto()).with(csrf())
                         .param("calificacion", "1"))
                 .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
-                .andExpect(flash().attribute("aviso", "Ya publicaste una reseña para este servicio."));
+                .andExpect(flash().attribute("aviso", "Ya publicaste una reseña para este servicio. Puedes editarla abajo."))
+                .andExpect(flash().attribute("editandoResena", true));
 
         assertThat(resenaRepository.count()).isEqualTo(1);
     }
@@ -185,6 +186,12 @@ class ResenaControllerTests {
     void editarConCsrfActualizaLaResenaSinDuplicarYRecalculaPromedio() throws Exception {
         Integer solicitudId = cerrada();
         resenas.publicar(solicitudId, betoId, 3, "Regular.");
+
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Última edición:"))));
+
+        Thread.sleep(5); // la edición debe quedar en un instante posterior a la publicación
 
         mvc.perform(post("/solicitudes/" + solicitudId + "/resena/editar").with(beto()).with(csrf())
                         .param("calificacion", "5").param("comentario", "Excelente servicio."))

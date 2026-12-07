@@ -48,9 +48,11 @@ public class ResenaController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         } catch (ResenaNoPermitidaException noPermitida) {
             redireccion.addFlashAttribute("aviso", noPermitida.getMessage());
+            ofrecerEdicionSiYaReseno(redireccion, id, usuario);
         } catch (DataIntegrityViolationException duplicada) {
             // Dos envíos casi simultáneos: el UNIQUE (solicitud_id, autor_id) deja solo el primero.
-            redireccion.addFlashAttribute("aviso", "Ya publicaste una reseña para este servicio.");
+            redireccion.addFlashAttribute("aviso", "Ya publicaste una reseña para este servicio. Puedes editarla abajo.");
+            ofrecerEdicionSiYaReseno(redireccion, id, usuario);
         }
         return "redirect:/solicitudes/" + id;
     }
@@ -75,7 +77,14 @@ public class ResenaController {
         }
         return "redirect:/solicitudes/" + id;
     }
-    
+
+    /** Si el autor ya tiene reseña, la vista abre el panel de edición. */
+    private void ofrecerEdicionSiYaReseno(RedirectAttributes redireccion, Integer solicitudId, Usuario usuario) {
+        if (resenas.yaReseno(solicitudId, usuario.getId())) {
+            redireccion.addFlashAttribute("editandoResena", true);
+        }
+    }
+
     private Usuario usuarioActual(OidcUser oidc) {
         return usuarios.buscarPorGoogleSub(oidc.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));

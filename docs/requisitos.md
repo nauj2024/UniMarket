@@ -99,7 +99,7 @@ Actor: cualquiera de las dos partes de un servicio finalizado. E2 pp. 18-19, 30-
 
 Exigir una solicitud cerrada entre autor y contraparte. Bloquear reseñas de solicitudes activas o canceladas. La calificación numérica es obligatoria y el comentario opcional. Asociar la reseña a la experiencia cerrada y al perfil reseñado, publicarla y actualizar el promedio del perfil.
 
-Solo se admite una reseña por autor y experiencia. Ante otro intento, bloquear el segundo envío y ofrecer editar la existente. La edición actualiza la calificación, el comentario y la fecha de actualización sobre el mismo registro sin límite de tiempo mientras la solicitud esté cerrada, recalculando el promedio del perfil reseñado. Una denuncia activa sobre la misma experiencia no impide reseñar; publicar con marca "en revisión" hasta resolverla. La calificación es un entero de 1 a 5. La resolución de denuncias está por definir en CU-07.
+Solo se admite una reseña por autor y experiencia. Ante otro intento, bloquear el segundo envío y ofrecer editar la existente. La edición actualiza la calificación, el comentario y la fecha de actualización sobre el mismo registro sin límite de tiempo mientras la solicitud esté cerrada, recalculando el promedio del perfil reseñado. Una denuncia activa sobre la misma experiencia no impide reseñar; publicar con marca "en revisión" hasta resolverla. La calificación es un entero de 1 a 5. La resolución de denuncias está por definir en [CU-07](#cu-07-dejar-denuncia).
 
 Historias: `RESENA-USR-H01` calificar; `RESENA-USR-H02` acceder a edición; `RESENA-USR-H03` publicar con denuncia activa.
 

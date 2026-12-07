@@ -58,14 +58,14 @@
                     </p>
                     <ul th:unless="${#lists.isEmpty(resenas)}" class="service-list">
                         <li th:each="resena : ${resenas}">
-                            <div class="service-row">
+                            <div class="service-row resena-row">
                                 <h3 th:text="${resena.calificacion} + ' / 5'">5 / 5</h3>
                                 <p class="service-meta">
                                     <span th:text="${resena.autor.nombre}">Autor</span> ·
                                     <span th:text="${resena.solicitud.servicio.titulo}">Servicio</span> ·
                                     <span th:text="${fecha.texto(resena.fechaPublicacion)}">1 de diciembre de 2026, 10:00</span>
                                 </p>
-                                <p th:if="${resena.comentario != null}" class="mb-0" th:text="${resena.comentario}">Comentario</p>
+                                <p th:if="${resena.comentario != null}" class="resena-comentario mb-0" th:text="${resena.comentario}">Comentario</p>
                             </div>
                         </li>
                     </ul>

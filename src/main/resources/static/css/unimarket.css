@@ -230,6 +230,17 @@ abbr[title="obligatorio"] { color: var(--um-error); text-decoration: none; curso
     .service-rate small { display: inline; }
 }
 
+/* Reseñas del perfil: nota a la izquierda; autor, servicio, fecha y comentario en una sola columna ancha. */
+.service-row.resena-row { grid-template-columns: 4.5rem 1fr; }
+.resena-row h3 { grid-column: 1; grid-row: 1; white-space: nowrap; }
+.resena-row .service-meta { grid-column: 2; grid-row: 1; }
+.resena-row .resena-comentario { grid-column: 2; grid-row: 2; overflow-wrap: anywhere; }
+
+@media (width < 576px) {
+    .service-row.resena-row { grid-template-columns: 1fr; }
+    .resena-row h3, .resena-row .service-meta, .resena-row .resena-comentario { grid-column: 1; grid-row: auto; }
+}
+
 /* Catalog filters: search bar, category chips (extra ones behind "Ver todas") and a results header. */
 .catalog-filters { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
 .catalog-search { display: flex; gap: .75rem; }

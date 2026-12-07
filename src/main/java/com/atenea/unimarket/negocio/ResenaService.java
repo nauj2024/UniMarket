@@ -1,9 +1,9 @@
 package com.atenea.unimarket.negocio;
 
-import java.util.Optional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +40,7 @@ public class ResenaService {
     public Resena publicar(Integer solicitudId, Integer autorId, Integer calificacion, String comentario) {
         SolicitudCompra solicitud = validarSolicitudYCalificacion(solicitudId, autorId, calificacion);
         if (resenas.existsBySolicitudIdAndAutorId(solicitudId, autorId)) {
-            throw new ResenaNoPermitidaException("Ya publicaste una reseña para este servicio.");
+            throw new ResenaNoPermitidaException("Ya publicaste una reseña para este servicio. Puedes editarla abajo.");
         }
 
         Usuario cliente = solicitud.getCliente();
@@ -92,7 +92,7 @@ public class ResenaService {
         }
         return solicitud;
     }
-    
+
     @Transactional(readOnly = true)
     public boolean yaReseno(Integer solicitudId, Integer autorId) {
         return resenas.existsBySolicitudIdAndAutorId(solicitudId, autorId);

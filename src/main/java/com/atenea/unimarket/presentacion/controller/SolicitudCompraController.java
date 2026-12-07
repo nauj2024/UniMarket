@@ -35,8 +35,8 @@ import com.atenea.unimarket.negocio.SolicitudCompraService;
 import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
 import com.atenea.unimarket.negocio.SolicitudNoPermitidaException;
 import com.atenea.unimarket.negocio.UsuarioService;
-import com.atenea.unimarket.presentacion.formulario.SolicitudFormulario;
 import com.atenea.unimarket.presentacion.formulario.ResenaFormulario;
+import com.atenea.unimarket.presentacion.formulario.SolicitudFormulario;
 
 /** COMPRA-CLI-H01 / HU-04: request a service, follow the request, and let the offerer reject it. */
 @Controller
@@ -109,7 +109,7 @@ public class SolicitudCompraController {
         Propuesta ultimaPropuesta = listaPropuestas.get(listaPropuestas.size() - 1);
 
         // Regla de turno: es mi turno si la solicitud está negociando y la última propuesta NO la escribí yo
-        boolean esMiTurno = solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO 
+        boolean esMiTurno = solicitud.getEstado() == EstadoSolicitud.NEGOCIANDO
                 && !ultimaPropuesta.getAutor().getId().equals(actual.getId());
 
         model.addAttribute("solicitud", solicitud);
@@ -128,7 +128,7 @@ public class SolicitudCompraController {
                 : Optional.empty();
         model.addAttribute("puedeResenar", solicitud.getEstado() == EstadoSolicitud.CERRADA && miResena.isEmpty());
         model.addAttribute("miResena", miResena.orElse(null));
-        model.addAttribute("resenaFormulario", miResena.map(ResenaFormulario::desde).orElseGet(ResenaFormulario::new));    
+        model.addAttribute("resenaFormulario", miResena.map(ResenaFormulario::desde).orElseGet(ResenaFormulario::new));
         model.addAttribute("acuerdoFinal",
                 (solicitud.getEstado() == EstadoSolicitud.ACTIVA || solicitud.getEstado() == EstadoSolicitud.CERRADA)
                         ? ultimaPropuesta
@@ -211,7 +211,7 @@ public class SolicitudCompraController {
         }
         return "redirect:/solicitudes/" + id;
     }
-    
+
     @GetMapping("/notificaciones")
     public String notificaciones(@AuthenticationPrincipal OidcUser oidc, Model model) {
         Integer usuarioId = usuarioActual(oidc).getId();

@@ -80,7 +80,7 @@
                 <p><strong>Servicio finalizado y cerrado:</strong> Esta solicitud se encuentra cerrada de forma definitiva y no admite modificaciones posteriores. El historial de propuestas se conserva abajo para consulta.</p>
             </div>
 
-<!-- RESEÑA DEL SERVICIO CERRADO (RESEÑA-USR-H01 y H02) -->
+            <!-- RESEÑA DEL SERVICIO CERRADO (RESEÑA-USR-H01 y H02) -->
             <form th:if="${puedeResenar}" th:action="@{/solicitudes/{id}/resena(id=${solicitud.id})}" method="post" class="mt-6">
                 <h3 class="h5 mb-4">Calificar a tu contraparte</h3>
                 <div class="mb-4">
@@ -98,7 +98,7 @@
                     <label for="comentario" class="form-label">Comentario (opcional)</label>
                     <textarea id="comentario" name="comentario" class="form-control" rows="3" maxlength="1000"></textarea>
                 </div>
-                <button type="submit" class="btn btn-success fw-bold">Publicar reseña</button>
+                <button type="submit" class="btn-solid theme-primary">Publicar reseña</button>
             </form>
 
             <div th:if="${miResena != null}" id="resena" class="mt-6">
@@ -107,12 +107,12 @@
                     Ya calificaste este servicio con <strong th:text="${miResena.calificacion} + ' / 5'">5 / 5</strong>.
                 </p>
                 <p th:if="${miResena.comentario != null}" class="mb-2" th:text="${miResena.comentario}">Comentario</p>
-                <p th:if="${miResena.fechaActualizacion != null}" class="text-muted mb-4">
+                <p th:if="${miResena.fechaActualizacion != null and miResena.fechaActualizacion.isAfter(miResena.fechaPublicacion)}" class="text-muted mb-4">
                     Última edición: <span th:text="${fecha.texto(miResena.fechaActualizacion)}">3 de noviembre de 2026, 12:00</span>
                 </p>
 
                 <details th:open="${editandoResena}" class="mt-4">
-                    <summary class="btn-outline" style="cursor: pointer; display: inline-block;">Editar mi reseña</summary>
+                    <summary class="btn-outline theme-primary">Editar mi reseña</summary>
                     <form th:action="@{/solicitudes/{id}/resena/editar(id=${solicitud.id})}" method="post" class="mt-4">
                         <div class="mb-4">
                             <label for="calificacion-editar" class="form-label">Calificación (obligatoria)</label>
@@ -129,7 +129,7 @@
                             <textarea id="comentario-editar" name="comentario" class="form-control" rows="3" maxlength="1000"
                                       th:text="${resenaFormulario.comentario}"></textarea>
                         </div>
-                        <button type="submit" class="btn btn-success fw-bold">Guardar cambios</button>
+                        <button type="submit" class="btn-solid theme-primary">Guardar cambios</button>
                     </form>
                 </details>
             </div>
@@ -161,7 +161,7 @@
 <!-- SECCIÓN DE RESPUESTA Y NEGOCIACIÓN (COMPRA-CLI-H02) -->
         <section th:if="${esMiTurno}" class="panel mt-6" aria-labelledby="negociacion">
             <h2 id="negociacion">Responder a la propuesta</h2>
-            
+
             <!-- 1. Botón Aceptar -->
             <form th:action="@{/solicitudes/{id}/aceptar(id=${solicitud.id})}" method="post" class="mb-6">
                 <input type="hidden" name="propuestaId" th:value="${propuestaVigenteId}">
@@ -186,7 +186,7 @@
             <!-- 2. Formulario Contraproponer -->
             <form th:action="@{/solicitudes/{id}/contraproponer(id=${solicitud.id})}" method="post">
                 <h3 class="h5 mb-4">Enviar nueva contrapropuesta</h3>
-                
+
                 <div class="mb-4">
                     <label for="tarifaPorHora" class="form-label">Nueva tarifa por hora (COP):</label>
                     <input type="number" id="tarifaPorHora" name="tarifaPorHora" class="form-control" placeholder="Ej: 25000" min="1">
