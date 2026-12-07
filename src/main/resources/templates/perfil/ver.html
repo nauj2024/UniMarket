@@ -61,7 +61,7 @@
                                 <p class="review-head">
                                     <span class="review-stars" role="img" th:aria-label="|${resena.calificacion} de 5|"><span
                                           th:text="${#strings.repeat('★', resena.calificacion)}">★★★★</span><span
-                                          class="review-stars-off" th:text="${#strings.repeat('★', 5 - resena.calificacion)}">★</span></span>
+                                          class="review-stars-off" th:text="${#strings.repeat('☆', 5 - resena.calificacion)}">☆</span></span>
                                     <span th:if="${#sets.contains(resenasEnRevision, resena.id)}"
                                           class="badge badge-subtle theme-warning"
                                           title="Hay una denuncia activa sobre esta experiencia">En revisión</span>

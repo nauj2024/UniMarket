@@ -230,7 +230,8 @@ abbr[title="obligatorio"] { color: var(--um-error); text-decoration: none; curso
 .service-row.review-row { grid-template-columns: 1fr; }
 .review-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; }
 .review-stars { color: var(--unal-green-ink); font-size: 1.125rem; line-height: 1; letter-spacing: .1em; white-space: nowrap; }
-.review-stars-off { color: var(--um-line); }
+.review-stars-off { color: var(--unal-gray); }
+.review-row .service-meta a { text-decoration: underline; }
 .review-comment { max-width: 65ch; margin: .25rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 
 @media (width < 576px) {
