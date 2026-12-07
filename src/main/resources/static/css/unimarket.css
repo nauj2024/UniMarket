@@ -224,11 +224,14 @@ abbr[title="obligatorio"] { color: var(--um-error); text-decoration: none; curso
 .service-rate { grid-column: 2; grid-row: 1 / span 2; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .service-rate small { display: block; color: var(--unal-gray); font-size: .8125rem; font-weight: 400; }
 
-/* Received reviews: one column so the comment uses the full width; the score stays on one line next to its badge. */
-.review-average { margin-bottom: .75rem; }
+/* Received reviews: average up top, then one column per review so the comment uses the full width. */
+.review-summary { display: flex; align-items: baseline; gap: .5rem; margin: 0 0 1rem; color: var(--unal-gray); }
+.review-summary strong { color: var(--um-ink); font-size: 2rem; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .service-row.review-row { grid-template-columns: 1fr; }
-.review-row h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.review-row h3 > span:first-child { white-space: nowrap; }
+.review-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; }
+.review-stars { color: var(--unal-green-ink); font-size: 1.125rem; line-height: 1; letter-spacing: .1em; white-space: nowrap; }
+.review-stars-off { color: var(--um-line); }
+.review-comment { max-width: 65ch; margin: .25rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 
 @media (width < 576px) {
     .service-row { grid-template-columns: 1fr; }

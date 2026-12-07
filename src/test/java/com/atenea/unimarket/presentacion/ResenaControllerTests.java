@@ -187,7 +187,7 @@ class ResenaControllerTests {
 
         mvc.perform(get("/perfiles/" + anaId).with(beto()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Calificación promedio")))
+                .andExpect(content().string(containsString("de 5 · 1 reseña<")))
                 .andExpect(content().string(containsString("Explica muy bien.")))
                 .andExpect(content().string(containsString("Beto")))
                 .andExpect(content().string(not(containsString("Sin reseñas."))));
@@ -208,7 +208,7 @@ class ResenaControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Faltó a dos sesiones.")))
                 .andExpect(content().string(containsString("Cálculo I")))
-                .andExpect(content().string(containsString("<span>2 / 5</span>")))
+                .andExpect(content().string(containsString("aria-label=\"2 de 5\"")))
                 .andExpect(content().string(containsString("En revisión")));
         assertThat(resenas.promedioDe(anaId)).isEqualTo(2.0);
         // La denuncia es contra Ana: el perfil de quien reseña no muestra la marca.
@@ -221,7 +221,7 @@ class ResenaControllerTests {
 
         mvc.perform(get("/perfiles/" + anaId).with(beto()))
                 .andExpect(content().string(containsString("Faltó a dos sesiones.")))
-                .andExpect(content().string(containsString("<span>2 / 5</span>")))
+                .andExpect(content().string(containsString("aria-label=\"2 de 5\"")))
                 .andExpect(content().string(not(containsString("En revisión"))));
         assertThat(resenas.promedioDe(anaId)).isEqualTo(2.0);
     }
