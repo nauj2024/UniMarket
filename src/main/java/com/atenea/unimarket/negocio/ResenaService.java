@@ -3,10 +3,12 @@ package com.atenea.unimarket.negocio;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.atenea.unimarket.datos.modelo.EstadoDenuncia;
 import com.atenea.unimarket.datos.modelo.EstadoSolicitud;
 import com.atenea.unimarket.datos.modelo.Resena;
 import com.atenea.unimarket.datos.modelo.SolicitudCompra;
@@ -82,5 +84,15 @@ public class ResenaService {
     @Transactional(readOnly = true)
     public List<Resena> resenasDe(Integer usuarioId) {
         return resenas.findByResenadoIdOrderByFechaPublicacionDesc(usuarioId);
+    }
+
+    /**
+     * RESEÑA-USR-H03: ids de las reseñas recibidas por el usuario que se muestran "en revisión" porque hay una
+     * denuncia ACTIVA contra él por la misma solicitud. Se calcula al consultar, así que la marca desaparece
+     * cuando la denuncia deja de estar activa.
+     */
+    @Transactional(readOnly = true)
+    public Set<Integer> enRevisionDe(Integer usuarioId) {
+        return resenas.idsConDenunciaDe(usuarioId, EstadoDenuncia.ACTIVA);
     }
 }

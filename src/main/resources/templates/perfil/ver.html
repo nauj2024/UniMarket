@@ -59,7 +59,12 @@
                     <ul th:unless="${#lists.isEmpty(resenas)}" class="service-list">
                         <li th:each="resena : ${resenas}">
                             <div class="service-row">
-                                <h3 th:text="${resena.calificacion} + ' / 5'">5 / 5</h3>
+                                <h3>
+                                    <span th:text="${resena.calificacion} + ' / 5'">5 / 5</span>
+                                    <span th:if="${#sets.contains(resenasEnRevision, resena.id)}"
+                                          class="badge badge-subtle theme-warning"
+                                          title="Hay una denuncia activa sobre este servicio">En revisión</span>
+                                </h3>
                                 <p class="service-meta">
                                     <span th:text="${resena.autor.nombre}">Autor</span> ·
                                     <span th:text="${resena.solicitud.servicio.titulo}">Servicio</span> ·

@@ -7,9 +7,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.atenea.unimarket.datos.repositorio.DenunciaRepository;
 import com.atenea.unimarket.datos.repositorio.NotificacionRepository;
 import com.atenea.unimarket.datos.repositorio.PerfilRepository;
 import com.atenea.unimarket.datos.repositorio.PropuestaRepository;
@@ -18,6 +20,7 @@ import com.atenea.unimarket.datos.repositorio.ServicioRepository;
 import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
 import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 import com.atenea.unimarket.negocio.DatosServicio;
+import com.atenea.unimarket.negocio.DenunciaService;
 import com.atenea.unimarket.negocio.PerfilService;
 import com.atenea.unimarket.negocio.ResenaService;
 import com.atenea.unimarket.negocio.ServicioService;
@@ -32,7 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** RESEÑA-USR-H01: publicar desde el detalle de la solicitud y ver la reputación en el perfil. */
+/** RESEÑA-USR-H01 y H03: publicar desde el detalle de la solicitud y ver la reputación en el perfil. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:sqlite:target/resena-controller-test.db")
 @AutoConfigureMockMvc
 class ResenaControllerTests {
@@ -53,7 +56,16 @@ class ResenaControllerTests {
     ServicioService catalogo;
 
     @Autowired
+    DenunciaService denuncias;
+
+    @Autowired
     ResenaRepository resenaRepository;
+
+    @Autowired
+    DenunciaRepository denunciaRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Autowired
     NotificacionRepository notificacionRepository;
@@ -80,6 +92,7 @@ class ResenaControllerTests {
     @BeforeEach
     void preparar() {
         resenaRepository.deleteAll();
+        denunciaRepository.deleteAll();
         notificacionRepository.deleteAll();
         propuestaRepository.deleteAll();
         solicitudRepository.deleteAll();
@@ -178,6 +191,39 @@ class ResenaControllerTests {
                 .andExpect(content().string(containsString("Explica muy bien.")))
                 .andExpect(content().string(containsString("Beto")))
                 .andExpect(content().string(not(containsString("Sin reseñas."))));
+    }
+
+    @Test
+    void conDenunciaActivaSePublicaYElPerfilLaMuestraEnRevisionHastaResolverse() throws Exception {
+        Integer solicitudId = cerrada();
+        Integer denunciaId = denuncias.registrar(solicitudId, betoId, "Incumplió lo acordado.",
+                "No se presentó a las sesiones.", null, null).getId();
+
+        mvc.perform(post("/solicitudes/" + solicitudId + "/resena").with(beto()).with(csrf())
+                        .param("calificacion", "2").param("comentario", "Faltó a dos sesiones."))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attribute("mensaje", "Tu reseña fue publicada en el perfil de tu contraparte."));
+
+        mvc.perform(get("/perfiles/" + anaId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Faltó a dos sesiones.")))
+                .andExpect(content().string(containsString("Cálculo I")))
+                .andExpect(content().string(containsString("<span>2 / 5</span>")))
+                .andExpect(content().string(containsString("En revisión")));
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(2.0);
+        // La denuncia es contra Ana: el perfil de quien reseña no muestra la marca.
+        resenas.publicar(solicitudId, anaId, 5, "Buen estudiante.");
+        mvc.perform(get("/perfiles/" + betoId).with(ana()))
+                .andExpect(content().string(containsString("Buen estudiante.")))
+                .andExpect(content().string(not(containsString("En revisión"))));
+
+        jdbc.update("UPDATE denuncia SET estado = 'RESUELTA' WHERE id = ?", denunciaId);
+
+        mvc.perform(get("/perfiles/" + anaId).with(beto()))
+                .andExpect(content().string(containsString("Faltó a dos sesiones.")))
+                .andExpect(content().string(containsString("<span>2 / 5</span>")))
+                .andExpect(content().string(not(containsString("En revisión"))));
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(2.0);
     }
 
     private Integer cerrada() {
