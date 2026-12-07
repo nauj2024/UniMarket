@@ -9,6 +9,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 import com.atenea.unimarket.datos.modelo.Usuario;
+import com.atenea.unimarket.negocio.DenunciaService;
 import com.atenea.unimarket.negocio.ResenaService;
 import com.atenea.unimarket.negocio.ServicioService;
 import com.atenea.unimarket.negocio.SolicitudCompraService;
@@ -22,14 +23,17 @@ public class LoginController {
     private final SolicitudCompraService solicitudes;
     private final ServicioService servicios;
     private final ResenaService resenas;
+    private final DenunciaService denuncias;
 
     public LoginController(ObjectProvider<ClientRegistrationRepository> registrations, UsuarioService usuarios,
-            SolicitudCompraService solicitudes, ServicioService servicios, ResenaService resenas) {
+            SolicitudCompraService solicitudes, ServicioService servicios, ResenaService resenas,
+            DenunciaService denuncias) {
         this.registrations = registrations;
         this.usuarios = usuarios;
         this.solicitudes = solicitudes;
         this.servicios = servicios;
         this.resenas = resenas;
+        this.denuncias = denuncias;
     }
 
     @GetMapping("/login")
@@ -47,6 +51,8 @@ public class LoginController {
         model.addAttribute("solicitudesEnCurso", solicitudes.enCursoDe(usuario.getId()));
         model.addAttribute("serviciosVigentes", servicios.vigentesDeOfertador(usuario.getId()));
         model.addAttribute("resenasNuevas", resenas.nuevasPara(usuario.getId()));
+        model.addAttribute("denunciasPresentadas", denuncias.activasPresentadasPor(usuario.getId()));
+        model.addAttribute("denunciasRecibidas", denuncias.activasRecibidasPor(usuario.getId()));
         model.addAttribute("formato", new ServicioController.FormatoPesos());
         model.addAttribute("fecha", new SolicitudCompraController.FormatoFecha());
         return "inicio";

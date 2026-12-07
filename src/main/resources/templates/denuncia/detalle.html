@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Denuncia | UniMarket</title>
+    <link th:replace="~{fragmentos/bootstrap :: styles}">
+</head>
+<body>
+<header th:replace="~{fragmentos/encabezado :: encabezado('denuncias')}"></header>
+<main class="container app-main">
+    <header class="page-head">
+        <h1 th:text="${denuncia.servicio()}">Servicio</h1>
+        <p th:text="${presentada} ? 'Presentaste esta denuncia.' : 'Esta denuncia se presentó en tu contra.'">Presentaste esta denuncia.</p>
+    </header>
+
+    <section class="panel mt-6">
+        <dl class="mb-0">
+            <dt>Estado</dt>
+            <dd th:text="${denuncia.estado().name() == 'ACTIVA'} ? 'Activa' : 'Resuelta'">Activa</dd>
+            <dt>Motivo</dt>
+            <dd th:text="${denuncia.motivo()}">Motivo</dd>
+            <dt>Registrada</dt>
+            <dd th:text="${fecha.texto(denuncia.fechaRegistro())}">3 de diciembre de 2026, 12:00</dd>
+        </dl>
+    </section>
+
+    <p class="mt-6">
+        <a th:href="@{/solicitudes/{id}(id=${denuncia.solicitudId()})}">Ver la solicitud</a>
+        <span th:if="${presentada}"> · <a th:href="@{/denuncias}">Ver tu evidencia en Mis denuncias</a></span>
+    </p>
+</main>
+<script th:replace="~{fragmentos/bootstrap :: scripts}"></script>
+</body>
+</html>

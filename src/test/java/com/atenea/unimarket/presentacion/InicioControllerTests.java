@@ -7,9 +7,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.atenea.unimarket.datos.repositorio.DenunciaRepository;
 import com.atenea.unimarket.datos.repositorio.NotificacionRepository;
 import com.atenea.unimarket.datos.repositorio.PerfilRepository;
 import com.atenea.unimarket.datos.repositorio.PropuestaRepository;
@@ -18,6 +20,7 @@ import com.atenea.unimarket.datos.repositorio.ServicioRepository;
 import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
 import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 import com.atenea.unimarket.negocio.DatosServicio;
+import com.atenea.unimarket.negocio.DenunciaService;
 import com.atenea.unimarket.negocio.PerfilService;
 import com.atenea.unimarket.negocio.ResenaService;
 import com.atenea.unimarket.negocio.ServicioService;
@@ -29,6 +32,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** INICIO-USR-H01: solicitudes en curso, servicios vigentes y reseñas nuevas en la pestaña de inicio. */
@@ -50,6 +54,15 @@ class InicioControllerTests {
 
     @Autowired
     ServicioService catalogo;
+
+    @Autowired
+    DenunciaService denuncias;
+
+    @Autowired
+    DenunciaRepository denunciaRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Autowired
     ResenaRepository resenaRepository;
@@ -78,6 +91,7 @@ class InicioControllerTests {
 
     @BeforeEach
     void preparar() {
+        denunciaRepository.deleteAll();
         resenaRepository.deleteAll();
         notificacionRepository.deleteAll();
         propuestaRepository.deleteAll();
@@ -179,6 +193,93 @@ class InicioControllerTests {
         mvc.perform(get("/").with(beto()))
                 .andExpect(content().string(not(containsString("Explica muy bien."))));
         assertThat(resenaRepository.findAll()).allSatisfy(r -> assertThat(r.getFechaVista()).isNull());
+    }
+
+    @Test
+    void sinDenunciasActivasMuestraLosMensajesVacios() throws Exception {
+        mvc.perform(get("/").with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Denuncias activas")))
+                .andExpect(content().string(containsString("No tienes denuncias activas presentadas.")))
+                .andExpect(content().string(containsString("No tienes denuncias activas en tu contra.")));
+    }
+
+    @Test
+    void muestraLasDenunciasActivasPresentadasYRecibidas() throws Exception {
+        Integer solicitudId = cerrada("Cálculo I");
+        Integer denunciaId = denuncias.registrar(solicitudId, betoId, "No se presentó a la tutoría",
+                "Evidencia privada de Beto", null, null).getId();
+
+        // Beto la presentó: aparece en sus presentadas con servicio, motivo, estado y acceso al detalle
+        mvc.perform(get("/").with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/denuncias/" + denunciaId + "\"")))
+                .andExpect(content().string(containsString("Cálculo I")))
+                .andExpect(content().string(containsString("No se presentó a la tutoría")))
+                .andExpect(content().string(containsString("Activa")))
+                .andExpect(content().string(not(containsString("No tienes denuncias activas presentadas."))))
+                .andExpect(content().string(containsString("No tienes denuncias activas en tu contra.")))
+                .andExpect(content().string(not(containsString("Evidencia privada de Beto"))));
+
+        // Ana la recibió: aparece en las que están en su contra, sin la evidencia
+        mvc.perform(get("/").with(ana()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/denuncias/" + denunciaId + "\"")))
+                .andExpect(content().string(containsString("No se presentó a la tutoría")))
+                .andExpect(content().string(containsString("No tienes denuncias activas presentadas.")))
+                .andExpect(content().string(not(containsString("No tienes denuncias activas en tu contra."))))
+                .andExpect(content().string(not(containsString("Evidencia privada de Beto"))))
+                .andExpect(content().string(not(containsString("/denuncias/" + denunciaId + "/imagen"))));
+    }
+
+    @Test
+    void lasDenunciasResueltasNoAparecenEnElInicio() throws Exception {
+        Integer solicitudId = cerrada("Cálculo I");
+        Integer denunciaId = denuncias.registrar(solicitudId, betoId, "No se presentó a la tutoría",
+                "Capturas del chat", null, null).getId();
+        jdbc.update("UPDATE denuncia SET estado = 'RESUELTA' WHERE id = ?", denunciaId);
+
+        mvc.perform(get("/").with(beto()))
+                .andExpect(content().string(not(containsString("href=\"/denuncias/" + denunciaId + "\""))))
+                .andExpect(content().string(containsString("No tienes denuncias activas presentadas.")));
+        mvc.perform(get("/").with(ana()))
+                .andExpect(content().string(not(containsString("href=\"/denuncias/" + denunciaId + "\""))))
+                .andExpect(content().string(containsString("No tienes denuncias activas en tu contra.")));
+    }
+
+    @Test
+    void lasDenunciasNoAlteranSolicitudesTurnoNiNotificaciones() throws Exception {
+        Integer negociando = solicitudes.crear(betoId, publicar("Álgebra lineal"), null).getId();
+        Integer cerrada = cerrada("Cálculo I");
+        denuncias.registrar(cerrada, betoId, "No se presentó a la tutoría", "Capturas del chat", null, null);
+        long notificacionesDeAna = notificacionRepository.findByUsuarioIdOrderByFechaCreacionDescIdDesc(anaId).size();
+        assertThat(notificacionesDeAna).isPositive();
+
+        mvc.perform(get("/").with(ana()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/solicitudes/" + negociando)))
+                .andExpect(content().string(containsString("Te toca responder.")))
+                .andExpect(content().string(containsString("id=\"notificaciones-desktop\"")))
+                .andExpect(content().string(containsString("data-api=\"/api/notificaciones\"")));
+
+        // Abrir el inicio no lee, descarta ni crea notificaciones
+        assertThat(notificacionRepository.findByUsuarioIdOrderByFechaCreacionDescIdDesc(anaId))
+                .hasSize((int) notificacionesDeAna)
+                .allSatisfy(n -> {
+                    assertThat(n.isLeida()).isFalse();
+                    assertThat(n.isDescartada()).isFalse();
+                });
+        mvc.perform(get("/api/notificaciones").with(ana()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sinLeer").value((int) notificacionesDeAna));
+    }
+
+    /** Beto contrata un servicio de Ana, Ana acepta y Beto confirma la finalización. */
+    private Integer cerrada(String titulo) {
+        Integer solicitudId = solicitudes.crear(betoId, publicar(titulo), null).getId();
+        solicitudes.aceptar(solicitudId, anaId, vigente(solicitudId));
+        solicitudes.confirmarFinalizacion(solicitudId, betoId);
+        return solicitudId;
     }
 
     private Integer publicar(String titulo) {

@@ -28,6 +28,7 @@ import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
 import com.atenea.unimarket.negocio.UsuarioService;
 import com.atenea.unimarket.presentacion.formulario.DenunciaFormulario;
 import com.atenea.unimarket.datos.modelo.Denuncia;
+import com.atenea.unimarket.datos.repositorio.DenunciaResumen;
 
 /** DENUNCIA-USR-H01: denunciar un incumplimiento de la contraparte con evidencia. */
 @Controller
@@ -55,6 +56,21 @@ public class DenunciaController {
         DenunciaFormulario formulario = new DenunciaFormulario();
         formulario.setSolicitudId(solicitud);
         return mostrarFormulario(model, usuarioActual(oidc), formulario, null);
+    }
+
+    /**
+     * INICIO-USR-H01: detalle mínimo para el denunciante y el denunciado. No muestra la evidencia; quien
+     * denunció la sigue viendo en "Mis denuncias".
+     */
+    @GetMapping("/denuncias/{id}")
+    public String detalle(@AuthenticationPrincipal OidcUser oidc, @PathVariable Integer id, Model model) {
+        Usuario usuario = usuarioActual(oidc);
+        DenunciaResumen denuncia = denuncias.resumenParaParte(id, usuario.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        model.addAttribute("denuncia", denuncia);
+        model.addAttribute("presentada", denuncia.presentadaPor(usuario.getId()));
+        model.addAttribute("fecha", new SolicitudCompraController.FormatoFecha());
+        return "denuncia/detalle";
     }
 
     /** La imagen de evidencia solo la ve quien presentó la denuncia. */

@@ -217,7 +217,7 @@ abbr[title="obligatorio"] { color: var(--um-error); text-decoration: none; curso
 }
 .service-list > li:first-child .service-row { padding-top: 0; }
 .service-list > li:last-child .service-row { padding-bottom: 0; }
-.service-row h2, .service-row h3 { margin: 0; font-size: 1.125rem; letter-spacing: -.02em; }
+.service-row h2, .service-row h3, .service-row h4 { margin: 0; font-size: 1.125rem; letter-spacing: -.02em; }
 .service-row a { text-decoration: none; }
 .service-row a:hover { text-decoration: underline; }
 .service-meta { margin: 0; color: var(--unal-gray); font-size: .9375rem; }
