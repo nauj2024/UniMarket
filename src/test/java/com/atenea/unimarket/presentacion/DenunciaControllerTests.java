@@ -251,7 +251,14 @@ class DenunciaControllerTests {
     @Test
     void elDenuncianteYElDenunciadoVenElDetalleSinLaEvidencia() throws Exception {
         Integer solicitudId = cerrada();
-        enviar(solicitudId).andExpect(redirectedUrl("/denuncias"));
+        MockMultipartFile imagen = new MockMultipartFile("imagen", "evidencia.png", "image/png",
+                new byte[] { 1, 2, 3 });
+        mvc.perform(multipart("/denuncias").file(imagen)
+                .param("solicitudId", solicitudId.toString())
+                .param("motivo", "No se presentó")
+                .param("evidenciaTexto", "Capturas del chat")
+                .with(beto()).with(csrf()))
+                .andExpect(redirectedUrl("/denuncias"));
         Integer denunciaId = denunciaRepository.findAll().getFirst().getId();
 
         mvc.perform(get("/denuncias/" + denunciaId).with(beto()))
@@ -260,18 +267,20 @@ class DenunciaControllerTests {
                 .andExpect(content().string(containsString("Cálculo I")))
                 .andExpect(content().string(containsString("No se presentó")))
                 .andExpect(content().string(containsString("Activa")))
-                .andExpect(content().string(containsString("Presentaste esta denuncia.")))
+                .andExpect(content().string(containsString("Presentada por ti sobre")))
+                .andExpect(content().string(containsString("Ver mi evidencia")))
                 .andExpect(content().string(containsString("href=\"/solicitudes/" + solicitudId + "\"")))
-                .andExpect(content().string(not(containsString("Capturas del chat"))));
+                .andExpect(content().string(not(containsString("Capturas del chat"))))
+                .andExpect(content().string(not(containsString("/imagen"))));
 
         mvc.perform(get("/denuncias/" + denunciaId).with(ana()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Cálculo I")))
                 .andExpect(content().string(containsString("No se presentó")))
-                .andExpect(content().string(containsString("Esta denuncia se presentó en tu contra.")))
+                .andExpect(content().string(containsString("Presentada en tu contra sobre")))
                 .andExpect(content().string(not(containsString("Capturas del chat"))))
                 .andExpect(content().string(not(containsString("/imagen"))))
-                .andExpect(content().string(not(containsString("Ver tu evidencia"))))
+                .andExpect(content().string(not(containsString("Ver mi evidencia"))))
                 .andExpect(content().string(not(containsString("beto@unal.edu.co"))))
                 .andExpect(content().string(not(containsString("3109876543"))));
     }

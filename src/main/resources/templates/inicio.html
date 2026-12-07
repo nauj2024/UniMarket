@@ -76,33 +76,33 @@
     <section class="panel mt-6" aria-labelledby="denuncias-activas">
         <h2 id="denuncias-activas">Denuncias activas</h2>
 
-        <h3 id="denuncias-presentadas" class="h5 mt-4">Que presentaste</h3>
-        <ul th:unless="${#lists.isEmpty(denunciasPresentadas)}" class="service-list" aria-labelledby="denuncias-presentadas">
-            <li th:each="d : ${denunciasPresentadas}">
-                <div class="service-row">
-                    <h4><a th:href="@{/denuncias/{id}(id=${d.id})}" th:text="${d.servicio}">Servicio</a></h4>
-                    <p class="service-meta mb-0">
-                        <span th:text="${d.motivo}">Motivo</span> ·
-                        <span th:text="${d.estado.name() == 'ACTIVA'} ? 'Activa' : 'Resuelta'">Activa</span>
-                    </p>
-                </div>
-            </li>
-        </ul>
-        <p th:if="${#lists.isEmpty(denunciasPresentadas)}" class="empty-note">No tienes denuncias activas presentadas.</p>
+        <div class="report-group">
+            <h3 id="denuncias-presentadas">Presentadas por ti</h3>
+            <ul th:unless="${#lists.isEmpty(denunciasPresentadas)}" class="service-list" aria-labelledby="denuncias-presentadas">
+                <li th:each="d : ${denunciasPresentadas}">
+                    <div class="service-row report-row">
+                        <h4><a th:href="@{/denuncias/{id}(id=${d.id})}" th:text="${d.servicio}">Servicio</a></h4>
+                        <span class="report-state" th:data-estado="${d.estado.name()}" th:text="${d.estado.name() == 'ACTIVA'} ? 'Activa' : 'Resuelta'">Activa</span>
+                        <p class="service-meta report-reason" th:text="${d.motivo}">Motivo</p>
+                    </div>
+                </li>
+            </ul>
+            <p th:if="${#lists.isEmpty(denunciasPresentadas)}" class="empty-note mb-0">No tienes denuncias activas presentadas.</p>
+        </div>
 
-        <h3 id="denuncias-recibidas" class="h5 mt-4">En tu contra</h3>
-        <ul th:unless="${#lists.isEmpty(denunciasRecibidas)}" class="service-list" aria-labelledby="denuncias-recibidas">
-            <li th:each="d : ${denunciasRecibidas}">
-                <div class="service-row">
-                    <h4><a th:href="@{/denuncias/{id}(id=${d.id})}" th:text="${d.servicio}">Servicio</a></h4>
-                    <p class="service-meta mb-0">
-                        <span th:text="${d.motivo}">Motivo</span> ·
-                        <span th:text="${d.estado.name() == 'ACTIVA'} ? 'Activa' : 'Resuelta'">Activa</span>
-                    </p>
-                </div>
-            </li>
-        </ul>
-        <p th:if="${#lists.isEmpty(denunciasRecibidas)}" class="empty-note mb-0">No tienes denuncias activas en tu contra.</p>
+        <div class="report-group">
+            <h3 id="denuncias-recibidas">En tu contra</h3>
+            <ul th:unless="${#lists.isEmpty(denunciasRecibidas)}" class="service-list" aria-labelledby="denuncias-recibidas">
+                <li th:each="d : ${denunciasRecibidas}">
+                    <div class="service-row report-row">
+                        <h4><a th:href="@{/denuncias/{id}(id=${d.id})}" th:text="${d.servicio}">Servicio</a></h4>
+                        <span class="report-state" th:data-estado="${d.estado.name()}" th:text="${d.estado.name() == 'ACTIVA'} ? 'Activa' : 'Resuelta'">Activa</span>
+                        <p class="service-meta report-reason" th:text="${d.motivo}">Motivo</p>
+                    </div>
+                </li>
+            </ul>
+            <p th:if="${#lists.isEmpty(denunciasRecibidas)}" class="empty-note mb-0">No tienes denuncias activas en tu contra.</p>
+        </div>
     </section>
 </main>
 <script th:replace="~{fragmentos/bootstrap :: scripts}"></script>

@@ -218,6 +218,7 @@ abbr[title="obligatorio"] { color: var(--um-error); text-decoration: none; curso
 .service-list > li:first-child .service-row { padding-top: 0; }
 .service-list > li:last-child .service-row { padding-bottom: 0; }
 .service-row h2, .service-row h3, .service-row h4 { margin: 0; font-size: 1.125rem; letter-spacing: -.02em; }
+.service-row h4 { color: var(--um-ink); font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; }
 .service-row a { text-decoration: none; }
 .service-row a:hover { text-decoration: underline; }
 .service-meta { margin: 0; color: var(--unal-gray); font-size: .9375rem; }
@@ -226,9 +227,26 @@ abbr[title="obligatorio"] { color: var(--um-error); text-decoration: none; curso
 
 @media (width < 576px) {
     .service-row { grid-template-columns: 1fr; }
+    .report-row { grid-template-columns: minmax(0, 1fr) auto; }
     .service-rate { grid-column: 1; grid-row: auto; text-align: left; }
     .service-rate small { display: inline; }
 }
+
+/* Reports on the home page: two labelled groups; the reason sits under the title so a long one cannot squeeze the row. */
+.report-group > h3 { margin-bottom: .75rem; color: var(--unal-gray); font-size: .875rem; font-weight: 600; letter-spacing: 0; }
+.report-group + .report-group { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--um-line); }
+.report-row .report-reason { grid-column: 1 / -1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.report-state {
+    align-self: center;
+    padding: .125rem .625rem;
+    border-radius: 999px;
+    background: var(--unal-green-wash);
+    color: var(--unal-green-deep);
+    font-size: .8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.report-state[data-estado="RESUELTA"] { background: var(--um-canvas); color: var(--unal-gray); }
 
 /* Catalog filters: search bar, category chips (extra ones behind "Ver todas") and a results header. */
 .catalog-filters { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
