@@ -71,6 +71,9 @@ class DenunciaControllerTests {
     @Autowired
     UsuarioRepository usuarios;
 
+    /** El menú marca "Mis denuncias" como la página actual. */
+    static final String MIS_DENUNCIAS_ACTUAL = "href=\"/denuncias\" aria-current=\"page\"";
+
     Integer anaId;
     Integer betoId;
     Integer servicioId;
@@ -269,6 +272,7 @@ class DenunciaControllerTests {
                 .andExpect(content().string(containsString("Activa")))
                 .andExpect(content().string(containsString("Presentada por ti sobre")))
                 .andExpect(content().string(containsString("Ver mi evidencia")))
+                .andExpect(content().string(containsString(MIS_DENUNCIAS_ACTUAL)))
                 .andExpect(content().string(containsString("href=\"/solicitudes/" + solicitudId + "\"")))
                 .andExpect(content().string(not(containsString("Capturas del chat"))))
                 .andExpect(content().string(not(containsString("/imagen"))));
@@ -281,6 +285,7 @@ class DenunciaControllerTests {
                 .andExpect(content().string(not(containsString("Capturas del chat"))))
                 .andExpect(content().string(not(containsString("/imagen"))))
                 .andExpect(content().string(not(containsString("Ver mi evidencia"))))
+                .andExpect(content().string(not(containsString(MIS_DENUNCIAS_ACTUAL))))
                 .andExpect(content().string(not(containsString("beto@unal.edu.co"))))
                 .andExpect(content().string(not(containsString("3109876543"))));
     }

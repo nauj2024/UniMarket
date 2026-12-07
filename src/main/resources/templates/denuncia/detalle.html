@@ -7,7 +7,8 @@
     <link th:replace="~{fragmentos/bootstrap :: styles}">
 </head>
 <body>
-<header th:replace="~{fragmentos/encabezado :: encabezado('denuncias')}"></header>
+<!-- "Mis denuncias" solo lista las presentadas: al denunciado no se le marca esa sección. -->
+<header th:replace="~{fragmentos/encabezado :: encabezado(${presentada} ? 'denuncias' : '')}"></header>
 <main class="container app-main">
     <article class="page-narrow">
         <header class="page-head">
