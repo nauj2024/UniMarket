@@ -20,7 +20,7 @@ import com.atenea.unimarket.negocio.SolicitudNoEncontradaException;
 import com.atenea.unimarket.negocio.UsuarioService;
 import com.atenea.unimarket.presentacion.formulario.ResenaFormulario;
 
-/** RESEÑA-USR-H01: publicar una reseña desde el detalle de una solicitud cerrada. */
+/** RESEÑA-USR-H01 y H02: publicar o editar una reseña desde el detalle de una solicitud cerrada. */
 @Controller
 public class ResenaController {
 
@@ -48,11 +48,43 @@ public class ResenaController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         } catch (ResenaNoPermitidaException noPermitida) {
             redireccion.addFlashAttribute("aviso", noPermitida.getMessage());
+            ofrecerEdicionSiYaReseno(redireccion, id, usuario);
         } catch (DataIntegrityViolationException duplicada) {
             // Dos envíos casi simultáneos: el UNIQUE (solicitud_id, autor_id) deja solo el primero.
-            redireccion.addFlashAttribute("aviso", "Ya publicaste una reseña para este servicio.");
+            redireccion.addFlashAttribute("aviso", "Ya publicaste una reseña para este servicio. Puedes editarla abajo.");
+            ofrecerEdicionSiYaReseno(redireccion, id, usuario);
         }
         return "redirect:/solicitudes/" + id;
+    }
+
+    @PostMapping("/solicitudes/{id}/resena/editar")
+    public String editar(@AuthenticationPrincipal OidcUser oidc, @PathVariable Integer id,
+            @Validated @ModelAttribute("resena") ResenaFormulario formulario, BindingResult errores,
+            RedirectAttributes redireccion) {
+        if (errores.hasErrors()) {
+            redireccion.addFlashAttribute("aviso", errores.getAllErrors().get(0).getDefaultMessage());
+            redireccion.addFlashAttribute("editandoResena", true);
+            // Conserva lo escrito: el detalle usa este formulario en lugar de recargar la reseña guardada.
+            redireccion.addFlashAttribute("resenaFormulario", formulario);
+            return "redirect:/solicitudes/" + id;
+        }
+        Usuario usuario = usuarioActual(oidc);
+        try {
+            resenas.editar(id, usuario.getId(), formulario.getCalificacion(), formulario.getComentario());
+            redireccion.addFlashAttribute("mensaje", "Tu reseña fue actualizada.");
+        } catch (SolicitudNoEncontradaException noExiste) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        } catch (ResenaNoPermitidaException noPermitida) {
+            redireccion.addFlashAttribute("aviso", noPermitida.getMessage());
+        }
+        return "redirect:/solicitudes/" + id;
+    }
+
+    /** Si el autor ya tiene reseña, la vista abre el panel de edición. */
+    private void ofrecerEdicionSiYaReseno(RedirectAttributes redireccion, Integer solicitudId, Usuario usuario) {
+        if (resenas.yaReseno(solicitudId, usuario.getId())) {
+            redireccion.addFlashAttribute("editandoResena", true);
+        }
     }
 
     private Usuario usuarioActual(OidcUser oidc) {

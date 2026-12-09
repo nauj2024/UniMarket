@@ -21,7 +21,7 @@ import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** RESEÑA-USR-H01 y RESEÑA-USR-H03: una prueba por criterio de aceptación. */
+/** RESEÑA-USR-H01, H02 y H03: una prueba por criterio de aceptación. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:sqlite:target/resena-service-test.db")
 class ResenaServiceTests {
 
@@ -167,6 +167,59 @@ class ResenaServiceTests {
         assertThat(resenas.yaReseno(solicitudId, betoId)).isTrue();
         assertThat(resenas.yaReseno(solicitudId, anaId)).isFalse();
         assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
+    }
+
+    // RESEÑA-USR-H02 - Criterio 2: consultar y editar reseña existente sin duplicar
+    @Test
+    void elAutorPuedeConsultarYEditarSuResenaExistenteSinDuplicar() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+        Resena original = resenas.publicar(solicitudId, betoId, 3, "Aceptable.");
+
+        assertThat(resenas.buscarDeAutor(solicitudId, betoId)).isPresent();
+        assertThat(resenas.buscarDeAutor(solicitudId, anaId)).isEmpty();
+        assertThat(original.getFechaActualizacion()).isEqualTo(original.getFechaPublicacion());
+
+        Resena editada = resenas.editar(solicitudId, betoId, 5, "  Excelente servicio.  ");
+
+        assertThat(editada.getId()).isEqualTo(original.getId());
+        assertThat(editada.getCalificacion()).isEqualTo(5);
+        assertThat(editada.getComentario()).isEqualTo("Excelente servicio.");
+        assertThat(editada.getFechaActualizacion()).isAfterOrEqualTo(original.getFechaPublicacion());
+        assertThat(resenaRepository.count()).isEqualTo(1);
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
+
+        Resena sinComentario = resenas.editar(solicitudId, betoId, 4, "   ");
+        assertThat(sinComentario.getComentario()).isNull();
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(4.0);
+    }
+
+    // RESEÑA-USR-H02: validaciones al intentar editar
+    @Test
+    void noSePuedeEditarUnaResenaInexistenteNiConCalificacionInvalida() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+
+        assertThatThrownBy(() -> resenas.editar(solicitudId, betoId, 4, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("Aún no has publicado");
+
+        resenas.publicar(solicitudId, betoId, 5, "Muy bien.");
+
+        assertThatThrownBy(() -> resenas.editar(solicitudId, anaId, 4, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("Aún no has publicado");
+        assertThatThrownBy(() -> resenas.editar(solicitudId, carlaId, 4, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("participantes");
+        assertThatThrownBy(() -> resenas.editar(solicitudId, betoId, 0, null))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("entre 1 y 5");
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
+    }
+
+    // RESEÑA-USR-H02: la edición también exige una solicitud cerrada
+    @Test
+    void noSePuedeEditarSiLaSolicitudNoEstaCerrada() {
+        Integer solicitudId = solicitudes.crear(betoId, publicar("Cálculo I"), null).getId();
+
+        assertThatThrownBy(() -> resenas.editar(solicitudId, betoId, 4, "Nuevo comentario."))
+                .isInstanceOf(ResenaNoPermitidaException.class).hasMessageContaining("cerrado");
+        assertThat(resenaRepository.count()).isZero();
     }
 
     // RESEÑA-USR-H03, criterio 1 y 2: la denuncia activa no impide publicar y la reseña queda "en revisión"

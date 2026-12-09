@@ -3,6 +3,7 @@ package com.atenea.unimarket.negocio;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -39,13 +40,45 @@ public class ResenaService {
      */
     @Transactional
     public Resena publicar(Integer solicitudId, Integer autorId, Integer calificacion, String comentario) {
-        SolicitudCompra solicitud = solicitudes.findById(solicitudId)
-                .orElseThrow(SolicitudNoEncontradaException::new);
+        SolicitudCompra solicitud = validarSolicitudYCalificacion(solicitudId, autorId, calificacion);
+        if (resenas.existsBySolicitudIdAndAutorId(solicitudId, autorId)) {
+            throw new ResenaNoPermitidaException("Ya publicaste una reseña para este servicio. Puedes editarla abajo.");
+        }
 
         Usuario cliente = solicitud.getCliente();
         Usuario ofertador = solicitud.getServicio().getOfertador();
         boolean esCliente = cliente.getId().equals(autorId);
-        boolean esOfertador = ofertador.getId().equals(autorId);
+        Usuario autor = esCliente ? cliente : ofertador;
+        Usuario resenado = esCliente ? ofertador : cliente;
+        String texto = (comentario == null || comentario.isBlank()) ? null : comentario.strip();
+
+        return resenas.save(new Resena(solicitud, autor, resenado, calificacion, texto, Instant.now(reloj)));
+    }
+
+    /** RESEÑA-USR-H02: consulta la reseña que el autor ya publicó sobre una solicitud, si existe. */
+    @Transactional(readOnly = true)
+    public Optional<Resena> buscarDeAutor(Integer solicitudId, Integer autorId) {
+        return resenas.findBySolicitudIdAndAutorId(solicitudId, autorId);
+    }
+
+    /** RESEÑA-USR-H02: actualiza la calificación y el comentario de una reseña existente. */
+    @Transactional
+    public Resena editar(Integer solicitudId, Integer autorId, Integer calificacion, String comentario) {
+        validarSolicitudYCalificacion(solicitudId, autorId, calificacion);
+        Resena existente = resenas.findBySolicitudIdAndAutorId(solicitudId, autorId)
+                .orElseThrow(() -> new ResenaNoPermitidaException("Aún no has publicado una reseña para este servicio."));
+
+        String texto = (comentario == null || comentario.isBlank()) ? null : comentario.strip();
+        existente.actualizar(calificacion, texto, Instant.now(reloj));
+        return resenas.save(existente);
+    }
+
+    private SolicitudCompra validarSolicitudYCalificacion(Integer solicitudId, Integer autorId, Integer calificacion) {
+        SolicitudCompra solicitud = solicitudes.findById(solicitudId)
+                .orElseThrow(SolicitudNoEncontradaException::new);
+
+        boolean esCliente = solicitud.getCliente().getId().equals(autorId);
+        boolean esOfertador = solicitud.getServicio().getOfertador().getId().equals(autorId);
         if (!esCliente && !esOfertador) {
             throw new ResenaNoPermitidaException("Solo los participantes del servicio pueden reseñarlo.");
         }
@@ -59,14 +92,7 @@ public class ResenaService {
             throw new ResenaNoPermitidaException("La calificación debe estar entre "
                     + CALIFICACION_MINIMA + " y " + CALIFICACION_MAXIMA + ".");
         }
-        if (resenas.existsBySolicitudIdAndAutorId(solicitudId, autorId)) {
-            throw new ResenaNoPermitidaException("Ya publicaste una reseña para este servicio.");
-        }
-
-        Usuario autor = esCliente ? cliente : ofertador;
-        Usuario resenado = esCliente ? ofertador : cliente;
-        String texto = (comentario == null || comentario.isBlank()) ? null : comentario.strip();
-        return resenas.save(new Resena(solicitud, autor, resenado, calificacion, texto, Instant.now(reloj)));
+        return solicitud;
     }
 
     @Transactional(readOnly = true)

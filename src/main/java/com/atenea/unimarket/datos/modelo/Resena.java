@@ -95,6 +95,12 @@ public class Resena {
         return fechaActualizacion;
     }
 
+    public void actualizar(Integer calificacion, String comentario, Instant ahora) {
+        this.calificacion = calificacion;
+        this.comentario = comentario;
+        this.fechaActualizacion = ahora;
+    }
+
     public Instant getFechaVista() {
         return fechaVista;
     }

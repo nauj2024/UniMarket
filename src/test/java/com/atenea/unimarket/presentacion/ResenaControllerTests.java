@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.atenea.unimarket.datos.repositorio.DenunciaRepository;
@@ -125,7 +126,8 @@ class ResenaControllerTests {
         resenas.publicar(solicitudId, betoId, 5, null);
         mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
                 .andExpect(content().string(not(containsString("Publicar reseña"))))
-                .andExpect(content().string(containsString("Ya publicaste tu reseña")));
+                .andExpect(content().string(containsString("Ya calificaste este servicio")))
+                .andExpect(content().string(containsString("Editar mi reseña")));
     }
 
     @Test
@@ -161,7 +163,8 @@ class ResenaControllerTests {
         mvc.perform(post("/solicitudes/" + solicitudId + "/resena").with(beto()).with(csrf())
                         .param("calificacion", "1"))
                 .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
-                .andExpect(flash().attribute("aviso", "Ya publicaste una reseña para este servicio."));
+                .andExpect(flash().attribute("aviso", "Ya publicaste una reseña para este servicio. Puedes editarla abajo."))
+                .andExpect(flash().attribute("editandoResena", true));
 
         assertThat(resenaRepository.count()).isEqualTo(1);
     }
@@ -191,6 +194,52 @@ class ResenaControllerTests {
                 .andExpect(content().string(containsString("Explica muy bien.")))
                 .andExpect(content().string(containsString("Beto")))
                 .andExpect(content().string(not(containsString("Sin reseñas."))));
+    }
+
+    @Test
+    void editarConCsrfActualizaLaResenaSinDuplicarYRecalculaPromedio() throws Exception {
+        Integer solicitudId = cerrada();
+        resenas.publicar(solicitudId, betoId, 3, "Regular.");
+
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Última edición:"))));
+
+        Thread.sleep(5); // la edición debe quedar en un instante posterior a la publicación
+
+        mvc.perform(post("/solicitudes/" + solicitudId + "/resena/editar").with(beto()).with(csrf())
+                        .param("calificacion", "5").param("comentario", "Excelente servicio."))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attribute("mensaje", "Tu reseña fue actualizada."));
+
+        assertThat(resenaRepository.count()).isEqualTo(1);
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(5.0);
+
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Excelente servicio.")))
+                .andExpect(content().string(containsString("Última edición:")));
+    }
+
+    @Test
+    void editarSinCalificacionMantieneFormularioAbiertoConAviso() throws Exception {
+        Integer solicitudId = cerrada();
+        resenas.publicar(solicitudId, betoId, 4, "Buena.");
+
+        MvcResult rechazada = mvc.perform(post("/solicitudes/" + solicitudId + "/resena/editar").with(beto()).with(csrf())
+                        .param("comentario", "Sin estrellas"))
+                .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
+                .andExpect(flash().attribute("aviso", "Selecciona una calificación."))
+                .andExpect(flash().attribute("editandoResena", true))
+                .andReturn();
+
+        assertThat(resenas.promedioDe(anaId)).isEqualTo(4.0);
+
+        // Al volver al detalle, el formulario conserva lo que se escribió en lugar de la reseña guardada.
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()).flashAttrs(rechazada.getFlashMap()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">Sin estrellas</textarea>")))
+                .andExpect(content().string(not(containsString(">Buena.</textarea>"))));
     }
 
     @Test
