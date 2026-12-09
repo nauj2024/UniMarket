@@ -181,6 +181,13 @@ public class ServicioService {
         return servicios.findByCategoriaIdAndEstadoOrderByFechaPublicacionAsc(categoriaId, EstadoServicio.DISPONIBLE);
     }
 
+    /** INICIO-USR-H01: servicios propios que siguen vigentes (disponibles o con un acuerdo activo). */
+    @Transactional(readOnly = true)
+    public List<Servicio> vigentesDeOfertador(Integer ofertadorId) {
+        return servicios.findByOfertadorIdAndEstadoInOrderByFechaPublicacionDescIdDesc(ofertadorId,
+                List.of(EstadoServicio.DISPONIBLE, EstadoServicio.ACTIVO));
+    }
+
     @Transactional(readOnly = true)
     public List<Servicio> disponiblesDeOfertador(Integer ofertadorId) {
         return servicios.findByOfertadorIdAndEstadoOrderByFechaPublicacionAsc(ofertadorId, EstadoServicio.DISPONIBLE);

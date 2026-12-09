@@ -21,7 +21,7 @@ import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** DENUNCIA-USR-H01: una prueba por criterio de aceptación. */
+/** DENUNCIA-USR-H01 y DENUNCIA-USR-H02: una prueba por criterio de aceptación. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:sqlite:target/denuncia-service-test.db")
 class DenunciaServiceTests {
 
@@ -242,5 +242,112 @@ class DenunciaServiceTests {
 
         assertThat(denuncias.deDenunciante(denuncia.getId(), betoId)).isPresent();
         assertThat(denuncias.deDenunciante(denuncia.getId(), anaId)).isEmpty();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // DENUNCIA-USR-H02: evitar denuncias duplicadas o ajenas al servicio
+    // ---------------------------------------------------------------------------------------------
+
+    // H02 criterio 1: si el servicio no existe entre denunciante y denunciado, se rechaza y se comunica
+    @Test
+    void h02UnServicioInexistenteSeRechazaConUnMensajeClaro() {
+        assertThatThrownBy(() -> denuncias.registrar(999_999, betoId, "Incumplió", "Texto", null, null))
+                .isInstanceOf(DenunciaNoPermitidaException.class)
+                .hasMessage(DenunciaService.SERVICIO_INEXISTENTE);
+        assertThatThrownBy(() -> denuncias.registrar(null, betoId, "Incumplió", "Texto", null, null))
+                .isInstanceOf(DenunciaNoPermitidaException.class)
+                .hasMessage(DenunciaService.SERVICIO_INEXISTENTE);
+        assertThat(denunciaRepository.count()).isZero();
+    }
+
+    // H02 criterio 1: un tercero no puede denunciar un servicio en el que no participó
+    @Test
+    void h02UnTerceroNoPuedeDenunciarAunqueEnvieUnaDenunciaCompleta() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+
+        assertThatThrownBy(() -> denuncias.registrar(solicitudId, carlaId, "Incumplió", "Capturas",
+                new byte[] { 1, 2, 3 }, "image/png"))
+                .isInstanceOf(DenunciaNoPermitidaException.class).hasMessageContaining("participantes");
+        assertThat(denunciasContra(anaId)).isZero();
+        assertThat(denunciasContra(betoId)).isZero();
+    }
+
+    // H02 criterio 1: una solicitud cancelada no habilita denuncias
+    @Test
+    void h02UnaSolicitudCanceladaNoSePuedeDenunciar() {
+        Integer cancelada = solicitudes.crear(betoId, publicar("Cálculo I"), null).getId();
+        solicitudes.rechazar(cancelada, anaId);
+
+        assertThatThrownBy(() -> denuncias.registrar(cancelada, betoId, "Incumplió", "Texto", null, null))
+                .isInstanceOf(DenunciaNoPermitidaException.class).hasMessageContaining("activo o cerrado");
+        assertThat(denunciaRepository.count()).isZero();
+    }
+
+    // H02 criterio 2: el segundo registro se bloquea por duplicado, aunque además venga incompleto
+    @Test
+    void h02LaDuplicadaSeBloqueaAntesDeRevisarElContenido() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+        denuncias.registrar(solicitudId, betoId, "No se presentó", "Capturas", null, null);
+
+        assertThatThrownBy(() -> denuncias.registrar(solicitudId, betoId, "", null, null, null))
+                .isInstanceOf(DenunciaNoPermitidaException.class).hasMessageContaining("Ya denunciaste");
+        assertThat(denunciaRepository.count()).isEqualTo(1);
+    }
+
+    // H02 criterio 2: la contraparte sí puede denunciar el mismo servicio; el bloqueo es por denunciante
+    @Test
+    void h02ElBloqueoEsPorDenuncianteYNoImpideALaContraparte() {
+        Integer solicitudId = cerrada(publicar("Cálculo I"));
+        denuncias.registrar(solicitudId, betoId, "No se presentó", "Capturas", null, null);
+
+        Denuncia delOfertador = denuncias.registrar(solicitudId, anaId, "No pagó", "Mensajes", null, null);
+
+        assertThat(delOfertador.getDenunciado().getId()).isEqualTo(betoId);
+        assertThat(denunciaRepository.count()).isEqualTo(2);
+    }
+
+    // H02 criterio 3: ninguna denuncia rechazada crea registro contra el perfil ni suma al conteo
+    @Test
+    void h02LasDenunciasRechazadasNoSumanContraElPerfilDenunciado() {
+        Integer cerrada = cerrada(publicar("Cálculo I"));
+        Integer enNegociacion = solicitudes.crear(betoId, publicar("Física"), null).getId();
+        denuncias.registrar(cerrada, betoId, "No se presentó", "Capturas", null, null);
+        assertThat(denunciasContra(anaId)).isEqualTo(1);
+
+        intentarRechazada(() -> denuncias.registrar(cerrada, betoId, "Otra vez", "Más capturas", null, null));
+        intentarRechazada(() -> denuncias.registrar(cerrada, carlaId, "Incumplió", "Texto", null, null));
+        intentarRechazada(() -> denuncias.registrar(enNegociacion, betoId, "Incumplió", "Texto", null, null));
+        intentarRechazada(() -> denuncias.registrar(999_999, betoId, "Incumplió", "Texto", null, null));
+
+        assertThat(denunciasContra(anaId)).isEqualTo(1);
+        assertThat(denunciaRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void h02ExplicaPorQueNoSePuedeDenunciarAntesDeLlenarElFormulario() {
+        Integer cerrada = cerrada(publicar("Cálculo I"));
+        Integer enNegociacion = solicitudes.crear(betoId, publicar("Física"), null).getId();
+
+        assertThat(denuncias.motivoDeRechazo(cerrada, betoId)).isEmpty();
+        assertThat(denuncias.motivoDeRechazo(cerrada, carlaId)).hasValueSatisfying(
+                m -> assertThat(m).contains("participantes"));
+        assertThat(denuncias.motivoDeRechazo(enNegociacion, betoId)).hasValueSatisfying(
+                m -> assertThat(m).contains("activo o cerrado"));
+        assertThat(denuncias.motivoDeRechazo(999_999, betoId)).contains(DenunciaService.SERVICIO_INEXISTENTE);
+
+        denuncias.registrar(cerrada, betoId, "No se presentó", "Capturas", null, null);
+        assertThat(denuncias.motivoDeRechazo(cerrada, betoId)).hasValueSatisfying(
+                m -> assertThat(m).contains("Ya denunciaste"));
+    }
+
+    private void intentarRechazada(Runnable intento) {
+        assertThatThrownBy(intento::run).isInstanceOf(DenunciaNoPermitidaException.class);
+    }
+
+    /** Denuncias registradas contra un perfil. Cuando H03 integre su conteo, puede usarse aquí. */
+    private long denunciasContra(Integer denunciadoId) {
+        return denunciaRepository.findAll().stream()
+                .filter(d -> d.getDenunciado().getId().equals(denunciadoId))
+                .count();
     }
 }

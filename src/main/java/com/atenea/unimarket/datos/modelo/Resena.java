@@ -45,6 +45,10 @@ public class Resena {
     @Column(name = "fecha_actualizacion", nullable = false)
     private Instant fechaActualizacion;
 
+    /** Cuándo el reseñado la vio en su inicio; {@code null} mientras sea nueva para él. */
+    @Column(name = "fecha_vista")
+    private Instant fechaVista;
+
     protected Resena() {
     }
 
@@ -89,5 +93,22 @@ public class Resena {
 
     public Instant getFechaActualizacion() {
         return fechaActualizacion;
+    }
+
+    public void actualizar(Integer calificacion, String comentario, Instant ahora) {
+        this.calificacion = calificacion;
+        this.comentario = comentario;
+        this.fechaActualizacion = ahora;
+    }
+
+    public Instant getFechaVista() {
+        return fechaVista;
+    }
+
+    /** INICIO-USR-H01: el reseñado ya la vio; deja de ser nueva. */
+    public void marcarVista(Instant ahora) {
+        if (this.fechaVista == null) {
+            this.fechaVista = ahora;
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.atenea.unimarket.negocio;
 
 import java.util.List;
+import java.time.Instant;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,10 @@ import com.atenea.unimarket.datos.repositorio.SancionRepository;
 import com.atenea.unimarket.datos.repositorio.ServicioRepository;
 import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
 import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
+import com.atenea.unimarket.datos.modelo.Denuncia;
+import com.atenea.unimarket.datos.modelo.Servicio;
+import com.atenea.unimarket.datos.modelo.SolicitudCompra;
+import com.atenea.unimarket.datos.modelo.Usuario;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -175,7 +180,31 @@ class SancionServiceTests {
                 "Tutorías de Inglés.", 20000, 2, null, null, List.of())).getId();
         assertThat(servicioDeBeto).isNotNull();
     }
+    // Varias denuncias sobre el mismo servicio publicado cuentan como una
+    @Test
+    void variasDenunciasSobreElMismoServicioCuentanComoUna() {
+        Servicio servicio = servicios.findById(publicar("Cálculo I")).orElseThrow();
+        Usuario ana = usuarios.findById(anaId).orElseThrow();
+        Usuario beto = usuarios.findById(betoId).orElseThrow();
+        Instant ahora = Instant.now();
+        for (int i = 0; i < 3; i++) {
+            SolicitudCompra solicitud = solicitudRepository.save(new SolicitudCompra(beto, servicio, ahora));
+            denunciaRepository.save(new Denuncia(solicitud, beto, ana, "No se presentó", "Capturas", null, null, ahora));
+        }
 
+        assertThat(denunciaRepository.count()).isEqualTo(3);
+        assertThat(denunciaRepository.contarServiciosDenunciados(anaId, Instant.EPOCH)).isEqualTo(1);
+    }
+
+    // Denuncias de servicios distintos suman una por servicio
+    @Test
+    void denunciasDeServiciosDistintosSumanUnaPorServicio() {
+        denunciarServicioDeAna("Cálculo I");
+        denunciarServicioDeAna("Física");
+
+        assertThat(denunciaRepository.contarServiciosDenunciados(anaId, Instant.EPOCH)).isEqualTo(2);
+    }
+    
     // ---------------------------------------------------------------------------------------------
 
     /** Ana publica un servicio, Beto lo contrata, se cierra y Beto denuncia a Ana. */
