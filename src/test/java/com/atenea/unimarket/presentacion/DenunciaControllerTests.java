@@ -20,12 +20,15 @@ import com.atenea.unimarket.datos.repositorio.ServicioRepository;
 import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
 import com.atenea.unimarket.datos.repositorio.UsuarioRepository;
 import com.atenea.unimarket.negocio.DatosServicio;
+import com.atenea.unimarket.negocio.DenunciaService;
 import com.atenea.unimarket.negocio.PerfilService;
 import com.atenea.unimarket.negocio.ServicioService;
 import com.atenea.unimarket.negocio.SolicitudCompraService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasProperty;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
@@ -249,6 +252,53 @@ class DenunciaControllerTests {
                 .andExpect(content().string(containsString("Ya denunciaste")));
 
         assertThat(denunciaRepository.count()).isEqualTo(1);
+    }
+
+    // DENUNCIA-USR-H02 criterio 1: un servicio inexistente se rechaza con aviso en el formulario, no con error
+    @Test
+    void h02UnServicioInexistenteMuestraElAvisoYNoRegistra() throws Exception {
+        cerrada();
+
+        enviar(999_999)
+                .andExpect(status().isOk())
+                .andExpect(view().name("denuncia/nueva"))
+                .andExpect(content().string(containsString(DenunciaService.SERVICIO_INEXISTENTE)));
+
+        assertThat(denunciaRepository.count()).isZero();
+    }
+
+    // DENUNCIA-USR-H02 criterio 1: el enlace a un servicio ajeno avisa de una vez y no lo preselecciona
+    @Test
+    void h02ElEnlaceAUnServicioAjenoAvisaAlAbrirElFormulario() throws Exception {
+        Integer solicitudId = cerrada();
+        perfiles.registrar("sub-carla", "carla@unal.edu.co", "Carla", "3201112233", List.of());
+
+        mvc.perform(get("/denuncias/nueva").param("solicitud", solicitudId.toString()).with(como("sub-carla")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("participantes")))
+                .andExpect(content().string(not(containsString("Enviar denuncia"))));
+    }
+
+    // DENUNCIA-USR-H02 criterio 2: el enlace a un servicio ya denunciado avisa y ya no lo ofrece
+    @Test
+    void h02ElEnlaceAUnServicioYaDenunciadoAvisaAlAbrirElFormulario() throws Exception {
+        Integer solicitudId = cerrada();
+        enviar(solicitudId).andExpect(redirectedUrl("/denuncias"));
+
+        mvc.perform(get("/denuncias/nueva").param("solicitud", solicitudId.toString()).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ya denunciaste este servicio")))
+                .andExpect(content().string(not(containsString("value=\"" + solicitudId + "\""))));
+    }
+
+    @Test
+    void h02ElEnlaceAUnServicioDenunciablePreseleccionaElServicio() throws Exception {
+        Integer solicitudId = cerrada();
+
+        mvc.perform(get("/denuncias/nueva").param("solicitud", solicitudId.toString()).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeDoesNotExist("aviso"))
+                .andExpect(model().attribute("denuncia", hasProperty("solicitudId", is(solicitudId))));
     }
 
     @Test

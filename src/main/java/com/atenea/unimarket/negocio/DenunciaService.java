@@ -18,13 +18,18 @@ import com.atenea.unimarket.datos.repositorio.DenunciaRepository;
 import com.atenea.unimarket.datos.repositorio.DenunciaResumen;
 import com.atenea.unimarket.datos.repositorio.SolicitudCompraRepository;
 
-/** DENUNCIA-USR-H01: registrar denuncias de incumplimiento con evidencia sobre servicios activos o cerrados. */
+/**
+ * DENUNCIA-USR-H01: registrar denuncias de incumplimiento con evidencia sobre servicios activos o cerrados.
+ * DENUNCIA-USR-H02: rechazar denuncias ajenas, duplicadas o sobre servicios inexistentes antes de guardar nada.
+ */
 @Service
 public class DenunciaService {
 
     public static final int MOTIVO_MAXIMO = 500;
     public static final int EVIDENCIA_TEXTO_MAXIMA = 2000;
     public static final int IMAGEN_MAXIMA_BYTES = 2 * 1024 * 1024;
+
+    public static final String SERVICIO_INEXISTENTE = "El servicio que elegiste no existe. Elige uno de tu historial.";
 
     private static final Set<String> TIPOS_IMAGEN = Set.of("image/png", "image/jpeg", "image/webp");
     private static final Set<EstadoSolicitud> DENUNCIABLES = Set.of(EstadoSolicitud.ACTIVA, EstadoSolicitud.CERRADA);
@@ -94,19 +99,12 @@ public class DenunciaService {
     @Transactional
     public Denuncia registrar(Integer solicitudId, Integer denuncianteId, String motivo,
             String evidenciaTexto, byte[] imagen, String tipoImagen) {
-        SolicitudCompra solicitud = solicitudes.findById(solicitudId)
-                .orElseThrow(SolicitudNoEncontradaException::new);
-
+        // DENUNCIA-USR-H02: la relación con el servicio y la unicidad se validan antes que el contenido,
+        // para que una denuncia ajena o repetida se rechace por esa razón y no por un campo del formulario.
+        SolicitudCompra solicitud = validarRelacion(solicitudId, denuncianteId);
         Usuario cliente = solicitud.getCliente();
         Usuario ofertador = solicitud.getServicio().getOfertador();
         boolean esCliente = cliente.getId().equals(denuncianteId);
-        boolean esOfertador = ofertador.getId().equals(denuncianteId);
-        if (!esCliente && !esOfertador) {
-            throw new DenunciaNoPermitidaException("Solo los participantes del servicio pueden denunciar.");
-        }
-        if (!DENUNCIABLES.contains(solicitud.getEstado())) {
-            throw new DenunciaNoPermitidaException("Solo puedes denunciar un servicio activo o cerrado.");
-        }
 
         String motivoLimpio = motivo == null ? "" : motivo.strip();
         if (motivoLimpio.isEmpty()) {
@@ -134,13 +132,46 @@ public class DenunciaService {
             }
         }
 
-        if (denuncias.existsBySolicitudIdAndDenuncianteId(solicitudId, denuncianteId)) {
-            throw new DenunciaNoPermitidaException("Ya denunciaste este servicio.");
-        }
-
         Usuario denunciante = esCliente ? cliente : ofertador;
         Usuario denunciado = esCliente ? ofertador : cliente;
         return denuncias.save(new Denuncia(solicitud, denunciante, denunciado, motivoLimpio, texto,
                 hayImagen ? imagen : null, hayImagen ? tipoImagen.toLowerCase() : null, Instant.now(reloj)));
+    }
+
+    /**
+     * DENUNCIA-USR-H02: la razón por la que este usuario no puede denunciar esa solicitud, o vacío si puede.
+     * Sirve para avisar antes de que llene el formulario.
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> motivoDeRechazo(Integer solicitudId, Integer denuncianteId) {
+        try {
+            validarRelacion(solicitudId, denuncianteId);
+            return Optional.empty();
+        } catch (DenunciaNoPermitidaException rechazo) {
+            return Optional.of(rechazo.getMessage());
+        }
+    }
+
+    /**
+     * DENUNCIA-USR-H02: el servicio existe, el denunciante participa en él, está activo o cerrado
+     * y ese denunciante aún no lo ha denunciado. Si algo falla, no se registra nada.
+     */
+    private SolicitudCompra validarRelacion(Integer solicitudId, Integer denuncianteId) {
+        SolicitudCompra solicitud = solicitudId == null ? null : solicitudes.findById(solicitudId).orElse(null);
+        if (solicitud == null) {
+            throw new DenunciaNoPermitidaException(SERVICIO_INEXISTENTE);
+        }
+        boolean esCliente = solicitud.getCliente().getId().equals(denuncianteId);
+        boolean esOfertador = solicitud.getServicio().getOfertador().getId().equals(denuncianteId);
+        if (!esCliente && !esOfertador) {
+            throw new DenunciaNoPermitidaException("Solo los participantes del servicio pueden denunciar.");
+        }
+        if (!DENUNCIABLES.contains(solicitud.getEstado())) {
+            throw new DenunciaNoPermitidaException("Solo puedes denunciar un servicio activo o cerrado.");
+        }
+        if (denuncias.existsBySolicitudIdAndDenuncianteId(solicitudId, denuncianteId)) {
+            throw new DenunciaNoPermitidaException("Ya denunciaste este servicio.");
+        }
+        return solicitud;
     }
 }
