@@ -134,7 +134,9 @@ public class SolicitudCompraController {
                 : Optional.empty();
         model.addAttribute("puedeResenar", solicitud.getEstado() == EstadoSolicitud.CERRADA && miResena.isEmpty());
         model.addAttribute("miResena", miResena.orElse(null));
-        model.addAttribute("resenaFormulario", miResena.map(ResenaFormulario::desde).orElseGet(ResenaFormulario::new));
+        if (!model.containsAttribute("resenaFormulario")) { // tras una edición rechazada llega lo que se envió
+            model.addAttribute("resenaFormulario", miResena.map(ResenaFormulario::desde).orElseGet(ResenaFormulario::new));
+        }
         model.addAttribute("acuerdoFinal",
                 (solicitud.getEstado() == EstadoSolicitud.ACTIVA || solicitud.getEstado() == EstadoSolicitud.CERRADA)
                         ? ultimaPropuesta

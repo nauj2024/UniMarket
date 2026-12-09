@@ -64,6 +64,8 @@ public class ResenaController {
         if (errores.hasErrors()) {
             redireccion.addFlashAttribute("aviso", errores.getAllErrors().get(0).getDefaultMessage());
             redireccion.addFlashAttribute("editandoResena", true);
+            // Conserva lo escrito: el detalle usa este formulario en lugar de recargar la reseña guardada.
+            redireccion.addFlashAttribute("resenaFormulario", formulario);
             return "redirect:/solicitudes/" + id;
         }
         Usuario usuario = usuarioActual(oidc);

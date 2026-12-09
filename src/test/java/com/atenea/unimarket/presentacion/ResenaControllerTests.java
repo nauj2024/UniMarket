@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.atenea.unimarket.datos.repositorio.DenunciaRepository;
@@ -225,13 +226,20 @@ class ResenaControllerTests {
         Integer solicitudId = cerrada();
         resenas.publicar(solicitudId, betoId, 4, "Buena.");
 
-        mvc.perform(post("/solicitudes/" + solicitudId + "/resena/editar").with(beto()).with(csrf())
+        MvcResult rechazada = mvc.perform(post("/solicitudes/" + solicitudId + "/resena/editar").with(beto()).with(csrf())
                         .param("comentario", "Sin estrellas"))
                 .andExpect(redirectedUrl("/solicitudes/" + solicitudId))
                 .andExpect(flash().attribute("aviso", "Selecciona una calificación."))
-                .andExpect(flash().attribute("editandoResena", true));
+                .andExpect(flash().attribute("editandoResena", true))
+                .andReturn();
 
         assertThat(resenas.promedioDe(anaId)).isEqualTo(4.0);
+
+        // Al volver al detalle, el formulario conserva lo que se escribió en lugar de la reseña guardada.
+        mvc.perform(get("/solicitudes/" + solicitudId).with(beto()).flashAttrs(rechazada.getFlashMap()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">Sin estrellas</textarea>")))
+                .andExpect(content().string(not(containsString(">Buena.</textarea>"))));
     }
 
     @Test
