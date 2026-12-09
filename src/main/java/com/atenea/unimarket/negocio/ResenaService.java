@@ -4,10 +4,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.atenea.unimarket.datos.modelo.EstadoDenuncia;
 import com.atenea.unimarket.datos.modelo.EstadoSolicitud;
 import com.atenea.unimarket.datos.modelo.Resena;
 import com.atenea.unimarket.datos.modelo.SolicitudCompra;
@@ -104,9 +106,37 @@ public class ResenaService {
         return resenas.promedioDe(usuarioId);
     }
 
+    /**
+     * INICIO-USR-H01: reseñas recibidas que el usuario aún no había visto. Quedan marcadas como vistas
+     * en la misma transacción, así que la próxima consulta ya no las devuelve; siguen en el perfil.
+     */
+    @Transactional
+    public List<Resena> nuevasPara(Integer usuarioId) {
+        List<Resena> nuevas = pendientesDe(usuarioId);
+        Instant ahora = Instant.now(reloj);
+        nuevas.forEach(resena -> resena.marcarVista(ahora));
+        return nuevas;
+    }
+
+    /** Las mismas reseñas que {@link #nuevasPara}, sin marcarlas como vistas. */
+    @Transactional(readOnly = true)
+    public List<Resena> pendientesDe(Integer usuarioId) {
+        return resenas.findByResenadoIdAndFechaVistaIsNullOrderByFechaPublicacionDesc(usuarioId);
+    }
+
     /** Reseñas recibidas por el usuario, de la más reciente a la más antigua. */
     @Transactional(readOnly = true)
     public List<Resena> resenasDe(Integer usuarioId) {
         return resenas.findByResenadoIdOrderByFechaPublicacionDesc(usuarioId);
+    }
+
+    /**
+     * RESEÑA-USR-H03: ids de las reseñas recibidas por el usuario que se muestran "en revisión" porque hay una
+     * denuncia ACTIVA contra él por la misma solicitud. Se calcula al consultar, así que la marca desaparece
+     * cuando la denuncia deja de estar activa.
+     */
+    @Transactional(readOnly = true)
+    public Set<Integer> enRevisionDe(Integer usuarioId) {
+        return resenas.idsConDenunciaDe(usuarioId, EstadoDenuncia.ACTIVA);
     }
 }

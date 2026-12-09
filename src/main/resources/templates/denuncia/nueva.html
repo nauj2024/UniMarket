@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Denunciar un incumplimiento | UniMarket</title>
+    <link th:replace="~{fragmentos/bootstrap :: styles}">
+</head>
+<body>
+<header th:replace="~{fragmentos/encabezado :: encabezado('denuncias')}"></header>
+<main class="container app-main">
+    <div th:if="${aviso}" class="alert theme-warning mb-6" role="status">
+        <p th:text="${aviso}">Aviso</p>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
+    </div>
+
+    <header class="page-head">
+        <h1>Denunciar un incumplimiento</h1>
+        <p>Elige el servicio de tu historial, cuéntanos qué pasó y adjunta una evidencia.</p>
+    </header>
+
+    <section class="panel">
+        <p th:if="${opciones.isEmpty()}" class="text-muted mb-0">
+            No tienes servicios activos o cerrados pendientes de denunciar.
+        </p>
+
+        <form th:unless="${opciones.isEmpty()}" th:action="@{/denuncias}" method="post"
+              enctype="multipart/form-data">
+            <div class="mb-4">
+                <label for="solicitudId" class="form-label">Servicio (obligatorio)</label>
+                <select id="solicitudId" name="solicitudId" class="form-control" required>
+                    <option value="" disabled th:selected="${denuncia.solicitudId == null}">Selecciona un servicio</option>
+                    <option th:each="op : ${opciones}" th:value="${op.id}"
+                            th:selected="${denuncia.solicitudId != null and denuncia.solicitudId == op.id}"
+                            th:text="${op.servicio.titulo + ' · con ' + (op.cliente.id == usuarioId ? op.servicio.ofertador.nombre : op.cliente.nombre) + ' · ' + (op.estado.name() == 'ACTIVA' ? 'activo' : 'cerrado')}">
+                        Servicio · con Persona · cerrado
+                    </option>
+                </select>
+            </div>
+            <div class="mb-4">
+                <label for="motivo" class="form-label">Motivo del incumplimiento (obligatorio)</label>
+                <textarea id="motivo" name="motivo" class="form-control" rows="3" maxlength="500" required
+                          th:text="${denuncia.motivo}"></textarea>
+            </div>
+            <fieldset class="form-section mb-4">
+                <legend>Evidencia</legend>
+                <p class="form-section-help">Adjunta al menos una: un texto o una imagen (PNG, JPG o WEBP, máximo 2 MB).</p>
+                <div class="mb-4">
+                    <label for="evidenciaTexto" class="form-label">Evidencia en texto</label>
+                    <textarea id="evidenciaTexto" name="evidenciaTexto" class="form-control" rows="4" maxlength="2000"
+                              th:text="${denuncia.evidenciaTexto}"></textarea>
+                </div>
+                <div>
+                    <label for="imagen" class="form-label">Evidencia en imagen</label>
+                    <input id="imagen" name="imagen" type="file" class="form-control"
+                           accept="image/png,image/jpeg,image/webp">
+                </div>
+            </fieldset>
+            <button type="submit" class="btn-solid theme-danger">Enviar denuncia</button>
+            <a class="btn-outline theme-primary ms-2" th:href="@{/denuncias}">Cancelar</a>
+        </form>
+    </section>
+</main>
+<script th:replace="~{fragmentos/bootstrap :: scripts}"></script>
+</body>
+</html>

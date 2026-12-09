@@ -72,6 +72,9 @@
                 <a class="menu-item" th:href="@{/guardados}" th:attr="aria-current=${seccion == 'guardados'} ? 'page' : null">
                     Mis guardados
                 </a>
+                <a class="menu-item" th:href="@{/denuncias}" th:attr="aria-current=${seccion == 'denuncias'} ? 'page' : null">
+                    Mis denuncias
+                </a>
                 <a class="menu-item" th:href="@{/politica-datos}"
                    th:attr="aria-current=${seccion == 'politica'} ? 'page' : null">Política de datos</a>
                 <form th:action="@{/logout}" method="post" class="m-0">

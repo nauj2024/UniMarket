@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'Denuncia sobre ' + ${denuncia.servicio()} + ' | UniMarket'">Denuncia | UniMarket</title>
+    <link th:replace="~{fragmentos/bootstrap :: styles}">
+</head>
+<body>
+<!-- "Mis denuncias" solo lista las presentadas: al denunciado no se le marca esa sección. -->
+<header th:replace="~{fragmentos/encabezado :: encabezado(${presentada} ? 'denuncias' : '')}"></header>
+<main class="container app-main">
+    <article class="page-narrow">
+        <header class="page-head">
+            <h1>Denuncia</h1>
+            <p class="byline">
+                <span th:text="${presentada} ? 'Presentada por ti sobre' : 'Presentada en tu contra sobre'">Presentada por ti sobre</span>
+                <a th:href="@{/solicitudes/{id}(id=${denuncia.solicitudId()})}" th:text="${denuncia.servicio()}">Servicio</a>
+            </p>
+        </header>
+
+        <section class="panel" aria-labelledby="resumen">
+            <h2 id="resumen">Resumen</h2>
+            <dl class="facts">
+                <div>
+                    <dt>Estado</dt>
+                    <dd><span class="report-state" th:data-estado="${denuncia.estado().name()}"
+                              th:text="${denuncia.estado().name() == 'ACTIVA'} ? 'Activa' : 'Resuelta'">Activa</span></dd>
+                </div>
+                <div>
+                    <dt>Registrada</dt>
+                    <dd th:text="${fecha.texto(denuncia.fechaRegistro())}">3 de diciembre de 2026, 12:00</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="motivo">
+            <h2 id="motivo">Motivo</h2>
+            <p class="prose text-break mb-0" th:text="${denuncia.motivo()}">Motivo</p>
+        </section>
+
+        <div class="form-actions mt-6">
+            <a class="btn-outline theme-primary" th:href="@{/solicitudes/{id}(id=${denuncia.solicitudId()})}">Ver la solicitud</a>
+            <a th:if="${presentada}" class="btn-outline theme-primary" th:href="@{/denuncias}">Ver mi evidencia en Mis denuncias</a>
+        </div>
+    </article>
+</main>
+<script th:replace="~{fragmentos/bootstrap :: scripts}"></script>
+</body>
+</html>

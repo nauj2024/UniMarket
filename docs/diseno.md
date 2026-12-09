@@ -65,7 +65,7 @@ E3 p. 2 define dos ciclos distintos, confirmados en p. 9.
 | EstadoSolicitud | Significado |
 | --- | --- |
 | `NEGOCIANDO` | El cliente mostró interés e inició negociación |
-| `ACTIVA` | Se aceptó una propuesta y comenzó el plazo de entrega |
+| `ACTIVA` | Se aceptó una propuesta y comenzó el plazo de entrega; habilita denuncias |
 | `CERRADA` | Se cumplió la entrega; habilita reseñas y denuncias |
 | `CANCELADA` | No se continuará la solicitud; no habilita reseña ni denuncia |
 
@@ -106,6 +106,9 @@ Aunque se titula "Ofertar y Editar", esta secuencia representa publicación. Las
 - `SolicitudCompraController`: `crearSolicitud(servicioId, tarifa)`, `contraproponer(solicitudId, tarifa, intensidad)`, `aceptar(solicitudId, propuestaId)`, `rechazar(solicitudId)`, `confirmarFinalizacion(solicitudId)`.
 - `ServicioService`: `publicar(ofertadorId, datos)`, `editar(servicioId, ofertadorId, datos)` y operación privada `verificarOfertador(ofertadorId)`.
 - `SolicitudCompraService`: `crear(clienteId, servicioId, tarifa)`, `contraproponer(solicitudId, usuarioId, tarifa, intensidad)`, `aceptar(solicitudId, usuarioId, propuestaId)`, `rechazar(solicitudId, ofertadorId)`, `confirmarFinalizacion(solicitudId, clienteId)` y operación privada `cancelarSolicitudesAbiertas(clienteId, solicitudId)`.
+- `DenunciaController`: `lista()`, `nueva(solicitud)`, `registrar(formulario)`, `detalle(denunciaId)` e `imagen(denunciaId)`.
+- `DenunciaService`: `historialDenunciable(usuarioId)`, `puedeDenunciar(solicitud, usuarioId)`, `registrar(solicitudId, denuncianteId, motivo, evidenciaTexto, imagen, tipoImagen)`, `yaDenuncio(solicitudId, usuarioId)`, `denunciasDe(usuarioId)`, `deDenunciante(denunciaId, usuarioId)`, `activasPresentadasPor(usuarioId)`, `activasRecibidasPor(usuarioId)` y `resumenParaParte(denunciaId, usuarioId)`.
+- `DenunciaRepository`: `existsBySolicitudIdAndDenuncianteId(solicitudId, denuncianteId)`, `findByDenuncianteIdOrderByFechaRegistroDesc(denuncianteId)` y las consultas de `DenunciaResumen` (sin evidencia) `resumenesPresentadas`, `resumenesRecibidas` y `resumenParaParte`.
 - `IUsuarioRepository` e `ICategoriaRepository`: `buscarPorId(id)`.
 - `IServicioRepository`: `guardar(s)`, `buscarPorId(id)`.
 - `ISolicitudCompraRepository`: `guardar(sc)`, `buscarPorId(id)`, `buscarAbiertasPorCliente(clienteId)`.
@@ -121,6 +124,8 @@ Para el parámetro intensidad, aplicar los permisos por rol de [CU-01](requisito
 `SolicitudCompraService.cerrarInactivas(ahora)` cancela las solicitudes en negociación cuya última propuesta sea del cliente y lleven siete días sin actividad, y notifica al cliente; la ejecuta cada hora la tarea programada `CierrePorInactividad`. Si la última propuesta es del ofertador, no se cierra automáticamente.
 
 Los cierres sin acuerdo (rechazo del ofertador, retiro del cliente y cierre por inactividad) comparten el tipo de notificación `SOLICITUD_RECHAZADA`; el motivo se distingue en el mensaje.
+
+`DenunciaService.registrar` exige que el denunciante participe en una solicitud `ACTIVA` o `CERRADA`, un motivo de hasta 500 caracteres y al menos una evidencia: texto de hasta 2000 caracteres o imagen PNG, JPG o WEBP de hasta 2 MB, guardada en la base de datos. Solo admite una denuncia por denunciante y servicio. La denuncia queda `ACTIVA`, asociada a la solicitud y al perfil denunciado; la tabla `denuncia` la crea la migración V16. El detalle de una solicitud activa o cerrada ofrece el enlace "Denunciar" mientras el usuario no haya denunciado ese servicio, y quien denuncia puede ver la imagen de su evidencia en "Mis denuncias". El inicio lista las denuncias `ACTIVA` que el usuario presentó y las que recibió, con servicio, motivo, estado y enlace a `/denuncias/{id}`. Ese detalle solo lo abren el denunciante y el denunciado, muestra servicio, motivo, estado y fecha de registro y nunca la evidencia, que sigue siendo exclusiva del denunciante.
 
 ## Persistencia
 
