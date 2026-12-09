@@ -13,6 +13,97 @@
         <h1 id="bienvenida">Bienvenido, <span th:text="${usuario.nombre}"></span>.</h1>
         <p>Ingresaste con <span th:text="${usuario.correoInstitucional}"></span>.</p>
     </section>
+
+    <!-- PROCESOS EN CURSO (INICIO-USR-H01) -->
+    <section class="panel mt-6" aria-labelledby="solicitudes-en-curso">
+        <h2 id="solicitudes-en-curso">Solicitudes en curso</h2>
+        <ul th:unless="${#lists.isEmpty(solicitudesEnCurso)}" class="service-list">
+            <li th:each="enCurso : ${solicitudesEnCurso}" th:with="s=${enCurso.solicitud()}">
+                <div class="service-row">
+                    <h3><a th:href="@{/solicitudes/{id}(id=${s.id})}" th:text="${s.servicio.titulo}">Servicio</a></h3>
+                    <p class="service-meta">
+                        <span th:text="${enCurso.esCliente()} ? 'Ofertador: ' + ${s.servicio.ofertador.nombre} : 'Cliente: ' + ${s.cliente.nombre}">Ofertador: Nombre</span> ·
+                        <span th:text="${s.estado.name() == 'NEGOCIANDO'} ? 'En negociación' : 'Activa'">En negociación</span> ·
+                        Última actividad: <span th:text="${fecha.texto(s.fechaUltimaActividad)}">3 de noviembre de 2026, 12:00</span>
+                    </p>
+                    <p th:if="${enCurso.esMiTurno()}" class="mb-0"><strong>Te toca responder.</strong></p>
+                    <p th:if="${s.estado.name() == 'NEGOCIANDO' and !enCurso.esMiTurno()}" class="text-muted mb-0">Esperando respuesta de la contraparte.</p>
+                </div>
+            </li>
+        </ul>
+        <p th:if="${#lists.isEmpty(solicitudesEnCurso)}" class="empty-note mb-0">No tienes solicitudes en curso.</p>
+    </section>
+
+    <section class="panel mt-6" aria-labelledby="mis-servicios">
+        <h2 id="mis-servicios">Mis servicios publicados</h2>
+        <ul th:unless="${#lists.isEmpty(serviciosVigentes)}" class="service-list">
+            <li th:each="servicio : ${serviciosVigentes}">
+                <div class="service-row">
+                    <h3><a th:href="@{/servicios/{id}(id=${servicio.id})}" th:text="${servicio.titulo}">Título</a></h3>
+                    <p class="service-meta">
+                        <span th:text="${servicio.estado.name() == 'ACTIVO'} ? 'Con acuerdo activo' : 'Disponible'">Disponible</span> ·
+                        <span th:text="${formato.pesos(servicio.tarifaPorHora)}">$25.000 COP</span> por hora
+                    </p>
+                </div>
+            </li>
+        </ul>
+        <p th:if="${#lists.isEmpty(serviciosVigentes)}" class="empty-note mb-0">No tienes servicios disponibles ni activos.</p>
+    </section>
+
+    <section class="panel mt-6" aria-labelledby="resenas-nuevas">
+        <h2 id="resenas-nuevas">Reseñas nuevas</h2>
+        <ul th:unless="${#lists.isEmpty(resenasNuevas)}" class="service-list">
+            <li th:each="resena : ${resenasNuevas}">
+                <div class="service-row">
+                    <h3 th:text="${resena.calificacion} + ' / 5'">5 / 5</h3>
+                    <p class="service-meta">
+                        <span th:text="${resena.autor.nombre}">Autor</span> ·
+                        <span th:text="${resena.solicitud.servicio.titulo}">Servicio</span> ·
+                        <span th:text="${fecha.texto(resena.fechaPublicacion)}">1 de diciembre de 2026, 10:00</span>
+                    </p>
+                    <p th:if="${resena.comentario != null}" class="mb-0" th:text="${resena.comentario}">Comentario</p>
+                </div>
+            </li>
+        </ul>
+        <p th:unless="${#lists.isEmpty(resenasNuevas)}" class="text-muted mt-4 mb-0">
+            Estas reseñas ya quedaron marcadas como vistas. Puedes consultarlas todas en
+            <a th:href="@{/perfil}">tu perfil</a>.
+        </p>
+        <p th:if="${#lists.isEmpty(resenasNuevas)}" class="empty-note mb-0">No tienes reseñas nuevas.</p>
+    </section>
+
+    <!-- DENUNCIAS ACTIVAS (INICIO-USR-H01) -->
+    <section class="panel mt-6" aria-labelledby="denuncias-activas">
+        <h2 id="denuncias-activas">Denuncias activas</h2>
+
+        <div class="report-group">
+            <h3 id="denuncias-presentadas">Presentadas por ti</h3>
+            <ul th:unless="${#lists.isEmpty(denunciasPresentadas)}" class="service-list" aria-labelledby="denuncias-presentadas">
+                <li th:each="d : ${denunciasPresentadas}">
+                    <div class="service-row report-row">
+                        <h4><a th:href="@{/denuncias/{id}(id=${d.id})}" th:text="${d.servicio}">Servicio</a></h4>
+                        <span class="report-state" th:data-estado="${d.estado.name()}" th:text="${d.estado.name() == 'ACTIVA'} ? 'Activa' : 'Resuelta'">Activa</span>
+                        <p class="service-meta report-reason" th:text="${d.motivo}">Motivo</p>
+                    </div>
+                </li>
+            </ul>
+            <p th:if="${#lists.isEmpty(denunciasPresentadas)}" class="empty-note mb-0">No tienes denuncias activas presentadas.</p>
+        </div>
+
+        <div class="report-group">
+            <h3 id="denuncias-recibidas">En tu contra</h3>
+            <ul th:unless="${#lists.isEmpty(denunciasRecibidas)}" class="service-list" aria-labelledby="denuncias-recibidas">
+                <li th:each="d : ${denunciasRecibidas}">
+                    <div class="service-row report-row">
+                        <h4><a th:href="@{/denuncias/{id}(id=${d.id})}" th:text="${d.servicio}">Servicio</a></h4>
+                        <span class="report-state" th:data-estado="${d.estado.name()}" th:text="${d.estado.name() == 'ACTIVA'} ? 'Activa' : 'Resuelta'">Activa</span>
+                        <p class="service-meta report-reason" th:text="${d.motivo}">Motivo</p>
+                    </div>
+                </li>
+            </ul>
+            <p th:if="${#lists.isEmpty(denunciasRecibidas)}" class="empty-note mb-0">No tienes denuncias activas en tu contra.</p>
+        </div>
+    </section>
 </main>
 <script th:replace="~{fragmentos/bootstrap :: scripts}"></script>
 </body>

@@ -74,6 +74,9 @@ class DenunciaControllerTests {
     @Autowired
     UsuarioRepository usuarios;
 
+    /** El menú marca "Mis denuncias" como la página actual. */
+    static final String MIS_DENUNCIAS_ACTUAL = "href=\"/denuncias\" aria-current=\"page\"";
+
     Integer anaId;
     Integer betoId;
     Integer servicioId;
@@ -296,6 +299,83 @@ class DenunciaControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(model().attributeDoesNotExist("aviso"))
                 .andExpect(model().attribute("denuncia", hasProperty("solicitudId", is(solicitudId))));
+    }
+
+    @Test
+    void elDenuncianteYElDenunciadoVenElDetalleSinLaEvidencia() throws Exception {
+        Integer solicitudId = cerrada();
+        MockMultipartFile imagen = new MockMultipartFile("imagen", "evidencia.png", "image/png",
+                new byte[] { 1, 2, 3 });
+        mvc.perform(multipart("/denuncias").file(imagen)
+                .param("solicitudId", solicitudId.toString())
+                .param("motivo", "No se presentó")
+                .param("evidenciaTexto", "Capturas del chat")
+                .with(beto()).with(csrf()))
+                .andExpect(redirectedUrl("/denuncias"));
+        Integer denunciaId = denunciaRepository.findAll().getFirst().getId();
+
+        mvc.perform(get("/denuncias/" + denunciaId).with(beto()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("denuncia/detalle"))
+                .andExpect(content().string(containsString("Cálculo I")))
+                .andExpect(content().string(containsString("No se presentó")))
+                .andExpect(content().string(containsString("Activa")))
+                .andExpect(content().string(containsString("Presentada por ti sobre")))
+                .andExpect(content().string(containsString("Ver mi evidencia")))
+                .andExpect(content().string(containsString(MIS_DENUNCIAS_ACTUAL)))
+                .andExpect(content().string(containsString("href=\"/solicitudes/" + solicitudId + "\"")))
+                .andExpect(content().string(not(containsString("Capturas del chat"))))
+                .andExpect(content().string(not(containsString("/imagen"))));
+
+        mvc.perform(get("/denuncias/" + denunciaId).with(ana()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Cálculo I")))
+                .andExpect(content().string(containsString("No se presentó")))
+                .andExpect(content().string(containsString("Presentada en tu contra sobre")))
+                .andExpect(content().string(not(containsString("Capturas del chat"))))
+                .andExpect(content().string(not(containsString("/imagen"))))
+                .andExpect(content().string(not(containsString("Ver mi evidencia"))))
+                .andExpect(content().string(not(containsString(MIS_DENUNCIAS_ACTUAL))))
+                .andExpect(content().string(not(containsString("beto@unal.edu.co"))))
+                .andExpect(content().string(not(containsString("3109876543"))));
+    }
+
+    @Test
+    void unTerceroNoPuedeVerElDetalle() throws Exception {
+        Integer solicitudId = cerrada();
+        enviar(solicitudId).andExpect(redirectedUrl("/denuncias"));
+        Integer denunciaId = denunciaRepository.findAll().getFirst().getId();
+        perfiles.registrar("sub-carla", "carla@unal.edu.co", "Carla", "3201112233", List.of());
+
+        mvc.perform(get("/denuncias/" + denunciaId).with(como("sub-carla")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/denuncias/" + (denunciaId + 1000)).with(beto()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void elDenuncianteConservaSuEvidenciaYElDenunciadoNo() throws Exception {
+        Integer solicitudId = cerrada();
+        MockMultipartFile imagen = new MockMultipartFile("imagen", "evidencia.png", "image/png",
+                new byte[] { 1, 2, 3 });
+        mvc.perform(multipart("/denuncias").file(imagen)
+                .param("solicitudId", solicitudId.toString())
+                .param("motivo", "No se presentó")
+                .param("evidenciaTexto", "Capturas del chat")
+                .with(beto()).with(csrf()))
+                .andExpect(redirectedUrl("/denuncias"));
+        Integer denunciaId = denunciaRepository.findAll().getFirst().getId();
+
+        mvc.perform(get("/denuncias").with(beto()))
+                .andExpect(content().string(containsString("Capturas del chat")))
+                .andExpect(content().string(containsString("/denuncias/" + denunciaId + "/imagen")));
+        mvc.perform(get("/denuncias/" + denunciaId + "/imagen").with(beto()))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/denuncias").with(ana()))
+                .andExpect(content().string(not(containsString("Capturas del chat"))));
+        mvc.perform(get("/denuncias/" + denunciaId + "/imagen").with(ana()))
+                .andExpect(status().isNotFound());
     }
 
     private org.springframework.test.web.servlet.ResultActions enviar(Integer solicitudId) throws Exception {

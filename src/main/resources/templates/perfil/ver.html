@@ -51,21 +51,27 @@
                 <!-- RESEÑAS RECIBIDAS (RESEÑA-USR-H01) -->
                 <section class="panel" aria-labelledby="resenas">
                     <h2 id="resenas">Reseñas</h2>
-                    <p th:if="${promedioCalificacion != null}" class="service-meta">
-                        Calificación promedio:
-                        <strong th:text="${#numbers.formatDecimal(promedioCalificacion, 1, 1)} + ' / 5'">4,5 / 5</strong>
-                        (<span th:text="${#lists.size(resenas)}">2</span> reseñas)
+                    <p th:if="${promedioCalificacion != null}" class="review-summary">
+                        <strong th:text="${#numbers.formatDecimal(promedioCalificacion, 1, 1)}">4,5</strong>
+                        <span th:text="|de 5 · ${#lists.size(resenas) == 1 ? '1 reseña' : #lists.size(resenas) + ' reseñas'}|">de 5 · 2 reseñas</span>
                     </p>
                     <ul th:unless="${#lists.isEmpty(resenas)}" class="service-list">
                         <li th:each="resena : ${resenas}">
-                            <div class="service-row">
-                                <h3 th:text="${resena.calificacion} + ' / 5'">5 / 5</h3>
-                                <p class="service-meta">
-                                    <span th:text="${resena.autor.nombre}">Autor</span> ·
-                                    <span th:text="${resena.solicitud.servicio.titulo}">Servicio</span> ·
-                                    <span th:text="${fecha.texto(resena.fechaPublicacion)}">1 de diciembre de 2026, 10:00</span>
+                            <div class="service-row review-row">
+                                <p class="review-head">
+                                    <span class="review-stars" role="img" th:aria-label="|${resena.calificacion} de 5|"><span
+                                          th:text="${#strings.repeat('★', resena.calificacion)}">★★★★</span><span
+                                          class="review-stars-off" th:text="${#strings.repeat('☆', 5 - resena.calificacion)}">☆</span></span>
+                                    <span th:if="${#sets.contains(resenasEnRevision, resena.id)}"
+                                          class="badge badge-subtle theme-warning"
+                                          title="Hay una denuncia activa sobre esta experiencia">En revisión</span>
                                 </p>
-                                <p th:if="${resena.comentario != null}" class="mb-0" th:text="${resena.comentario}">Comentario</p>
+                                <p class="service-meta">
+                                    <a th:href="@{/perfiles/{id}(id=${resena.autor.id})}" th:text="${resena.autor.nombre}">Autor</a> ·
+                                    <span th:text="${resena.solicitud.servicio.titulo}">Servicio</span> ·
+                                    <time th:datetime="${resena.fechaPublicacion}" th:text="${fecha.texto(resena.fechaPublicacion)}">1 de diciembre de 2026, 10:00</time>
+                                </p>
+                                <p th:if="${resena.comentario != null}" class="review-comment" th:text="${resena.comentario}">Comentario</p>
                             </div>
                         </li>
                     </ul>
