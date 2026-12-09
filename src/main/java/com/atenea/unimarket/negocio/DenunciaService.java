@@ -37,11 +37,13 @@ public class DenunciaService {
     private final DenunciaRepository denuncias;
     private final SolicitudCompraRepository solicitudes;
     private final Clock reloj;
+    private final SancionService sanciones;    
 
-    public DenunciaService(DenunciaRepository denuncias, SolicitudCompraRepository solicitudes, Clock reloj) {
+    public DenunciaService(DenunciaRepository denuncias, SolicitudCompraRepository solicitudes, Clock reloj, SancionService sanciones) {
         this.denuncias = denuncias;
         this.solicitudes = solicitudes;
         this.reloj = reloj;
+        this.sanciones = sanciones;
     }
 
     /** Servicios activos o cerrados del historial del usuario, entre los que puede elegir para denunciar. */
@@ -134,8 +136,10 @@ public class DenunciaService {
 
         Usuario denunciante = esCliente ? cliente : ofertador;
         Usuario denunciado = esCliente ? ofertador : cliente;
-        return denuncias.save(new Denuncia(solicitud, denunciante, denunciado, motivoLimpio, texto,
+        Denuncia guardada = denuncias.save(new Denuncia(solicitud, denunciante, denunciado, motivoLimpio, texto,
                 hayImagen ? imagen : null, hayImagen ? tipoImagen.toLowerCase() : null, Instant.now(reloj)));
+        sanciones.evaluarSancion(guardada);
+        return guardada;
     }
 
     /**

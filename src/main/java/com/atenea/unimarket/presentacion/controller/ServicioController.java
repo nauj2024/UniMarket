@@ -44,6 +44,7 @@ import com.atenea.unimarket.negocio.ServicioService;
 import com.atenea.unimarket.negocio.UsuarioService;
 import com.atenea.unimarket.presentacion.formulario.FranjaFormulario;
 import com.atenea.unimarket.presentacion.formulario.ServicioFormulario;
+import com.atenea.unimarket.negocio.PublicacionSuspendidaException;
 
 @Controller
 public class ServicioController {
@@ -167,7 +168,14 @@ public class ServicioController {
             errores.rejectValue("categoriaId", "categoria.inexistente", "Selecciona una categoría de la lista.");
             model.addAttribute("categorias", servicios.categorias());
             return "servicio/formulario";
-        }
+
+        } catch (PublicacionSuspendidaException suspendida) {
+            errores.reject("publicacion.suspendida", "Tus publicaciones están suspendidas hasta el "
+                    + new SolicitudCompraController.FormatoFecha().texto(suspendida.getHasta())
+                    + " por acumular denuncias válidas.");
+            model.addAttribute("categorias", servicios.categorias());
+            return "servicio/formulario";
+        }        
         redireccion.addFlashAttribute("mensaje", "Tu servicio fue publicado.");
         return "redirect:/servicios/" + servicio.getId();
     }

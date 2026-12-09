@@ -20,3 +20,7 @@ spring:
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     hibernate:
       ddl-auto: validate
+unimarket:
+  sanciones:
+    umbral-denuncias: 3
+    dias-suspension: 30

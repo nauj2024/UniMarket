@@ -50,6 +50,7 @@ Por defecto, el historial agrupa las notificaciones por su tipo guardado y muest
 | Negociación | `SOLICITUD_RECIBIDA`, `CONTRAPROPUESTA_RECIBIDA` |
 | Acuerdos | `ACUERDO_CONFIRMADO` |
 | Cancelaciones | `SOLICITUD_RECHAZADA` |
+| Sanciones | `SANCION_APLICADA` |
 
 ## Estados
 
@@ -104,11 +105,13 @@ Aunque se titula "Ofertar y Editar", esta secuencia representa publicación. Las
 
 - `ServicioController`: `publicarServicio(datos: ServicioDTO)`, `editarServicio(servicioId, datos: ServicioDTO)`.
 - `SolicitudCompraController`: `crearSolicitud(servicioId, tarifa)`, `contraproponer(solicitudId, tarifa, intensidad)`, `aceptar(solicitudId, propuestaId)`, `rechazar(solicitudId)`, `confirmarFinalizacion(solicitudId)`.
-- `ServicioService`: `publicar(ofertadorId, datos)`, `editar(servicioId, ofertadorId, datos)` y operación privada `verificarOfertador(ofertadorId)`.
+- `ServicioService`: `publicar(ofertadorId, datos)`, `editar(servicioId, ofertadorId, datos)` y operación privada `verificarOfertador(ofertadorId)`. `publicar` consulta `SancionService.suspensionVigente(ofertadorId)` antes de crear nada.
 - `SolicitudCompraService`: `crear(clienteId, servicioId, tarifa)`, `contraproponer(solicitudId, usuarioId, tarifa, intensidad)`, `aceptar(solicitudId, usuarioId, propuestaId)`, `rechazar(solicitudId, ofertadorId)`, `confirmarFinalizacion(solicitudId, clienteId)` y operación privada `cancelarSolicitudesAbiertas(clienteId, solicitudId)`.
 - `DenunciaController`: `lista()`, `nueva(solicitud)`, `registrar(formulario)`, `detalle(denunciaId)` e `imagen(denunciaId)`.
-- `DenunciaService`: `historialDenunciable(usuarioId)`, `puedeDenunciar(solicitud, usuarioId)`, `motivoDeRechazo(solicitudId, usuarioId)`, `registrar(solicitudId, denuncianteId, motivo, evidenciaTexto, imagen, tipoImagen)`, `yaDenuncio(solicitudId, usuarioId)`, `denunciasDe(usuarioId)`, `deDenunciante(denunciaId, usuarioId)`, `activasPresentadasPor(usuarioId)`, `activasRecibidasPor(usuarioId)` y `resumenParaParte(denunciaId, usuarioId)`.
-- `DenunciaRepository`: `existsBySolicitudIdAndDenuncianteId(solicitudId, denuncianteId)`, `findByDenuncianteIdOrderByFechaRegistroDesc(denuncianteId)` y las consultas de `DenunciaResumen` (sin evidencia) `resumenesPresentadas`, `resumenesRecibidas` y `resumenParaParte`.
+- `DenunciaService`: `historialDenunciable(usuarioId)`, `puedeDenunciar(solicitud, usuarioId)`, `registrar(solicitudId, denuncianteId, motivo, evidenciaTexto, imagen, tipoImagen)`, `yaDenuncio(solicitudId, usuarioId)`, `denunciasDe(usuarioId)`, `deDenunciante(denunciaId, usuarioId)`, `activasPresentadasPor(usuarioId)`, `activasRecibidasPor(usuarioId)` y `resumenParaParte(denunciaId, usuarioId)`.
+- `DenunciaRepository`: `existsBySolicitudIdAndDenuncianteId(solicitudId, denuncianteId)`, `findByDenuncianteIdOrderByFechaRegistroDesc(denuncianteId)`, las consultas de `DenunciaResumen` (sin evidencia) `resumenesPresentadas`, `resumenesRecibidas` y `resumenParaParte`, y `contarServiciosDenunciados(denunciadoId, desde)`.
+- `SancionService`: `evaluarSancion(denuncia)` y `suspensionVigente(usuarioId)`.
+- `SancionRepository`: `findTopByUsuarioIdOrderByFechaAplicacionDesc(usuarioId)`.
 - `IUsuarioRepository` e `ICategoriaRepository`: `buscarPorId(id)`.
 - `IServicioRepository`: `guardar(s)`, `buscarPorId(id)`.
 - `ISolicitudCompraRepository`: `guardar(sc)`, `buscarPorId(id)`, `buscarAbiertasPorCliente(clienteId)`.
@@ -129,6 +132,8 @@ Los cierres sin acuerdo (rechazo del ofertador, retiro del cliente y cierre por 
 
 DENUNCIA-USR-H02: antes de revisar motivo y evidencia, `registrar` valida la relación con el servicio: que exista, que el denunciante participe, que esté `ACTIVA` o `CERRADA` y que ese denunciante no lo haya denunciado. Si algo falla, lanza `DenunciaNoPermitidaException` y no guarda nada, así que una denuncia rechazada no queda asociada al perfil ni suma al conteo de sanciones. El formulario muestra el motivo del rechazo; si el enlace "Denunciar" llega con un servicio que no se puede denunciar, avisa al abrirlo y no lo preselecciona. El `UNIQUE (solicitud_id, denunciante_id)` sigue cubriendo dos envíos simultáneos.
 
+DENUNCIA-USR-H03: al terminar de guardar una denuncia, `DenunciaService.registrar` llama a `SancionService.evaluarSancion(denuncia)` dentro de la misma transacción, así que una denuncia rechazada por H02 nunca llega a evaluarse. `evaluarSancion` cuenta con `contarServiciosDenunciados` los servicios publicados distintos con al menos una denuncia `ACTIVA` contra el denunciado, registrada después de la última sanción que recibió (o desde el inicio si no tiene ninguna). Si el conteo es menor que `unimarket.sanciones.umbral-denuncias` (3 por defecto) no hace nada: la denuncia queda en el historial y cuenta para evaluaciones futuras. Si lo alcanza, guarda una `Sancion` de tipo `SUSPENSION_PUBLICACIONES` con vigencia de `unimarket.sanciones.dias-suspension` días (30 por defecto) y notifica al denunciado con `Notificador` (tipo `SANCION_APLICADA`). Que la ventana arranque en la última sanción evita repetir la sanción por las mismas denuncias. `ServicioService.publicar` lanza `PublicacionSuspendidaException` mientras `suspensionVigente` devuelva una sanción cuya `fechaFin` aún no pasó, y `ServicioController` lo muestra en el formulario. Las publicaciones existentes siguen visibles y editables. La tabla `sancion` y el tipo `SANCION_APLICADA` los crea la migración V17.
+
 ## Persistencia
 
 Basado en el [esquema, E3 p. 13](diagramas/persistencia.png). Todas las tablas tienen `id integer` como clave primaria. `NN` significa NOT NULL. `usuario`, `perfil`, `categoria`, `servicio`, `conversacion` y `mensaje` reflejan las decisiones de implementación descritas abajo; las demás tablas transcriben la imagen sin inferir restricciones adicionales.
@@ -142,11 +147,12 @@ Basado en el [esquema, E3 p. 13](diagramas/persistencia.png). Todas las tablas t
 | `solicitud_compra` | `cliente_id integer NN`, `servicio_id integer NN`, `fecha_creacion timestamp NN`, `fecha_ultima_actividad timestamp`, `estado estado_solicitud NN` |
 | `propuesta` | `solicitud_id integer NN`, `autor_id integer NN`, `tarifa_por_hora integer NN`, `intensidad_horaria integer`, `numero_ronda integer NN`, `fecha_envio timestamp NN` |
 | `notificador` | `usuario_id integer NN`, `solicitud_id integer NN`, `mensaje text NN`, `leida boolean NN`, `fecha_creacion timestamp NN`, `tipo tipo_notificacion NN` |
+| `sancion` | `usuario_id integer NN`, `tipo tipo_sancion NN` (`SUSPENSION_PUBLICACIONES`), `fecha_aplicacion timestamp NN`, `fecha_fin timestamp NN` (posterior a `fecha_aplicacion`), `denuncias_contadas integer NN` (mayor que 0); índice `(usuario_id, fecha_aplicacion)` |
 | `conversacion` | `servicio_id integer NN`, `cliente_id integer NN`, `fecha_creacion timestamp NN`; `UNIQUE (servicio_id, cliente_id)` |
 | `mensaje` | `conversacion_id integer NN`, `autor_id integer NN`, `contenido text NN` (no vacío, máximo 1000 caracteres), `fecha_envio timestamp NN` |
 | `servicio_guardado` | `usuario_id integer NN`, `servicio_id integer NN`, `fecha_guardado timestamp NN`; `UNIQUE (usuario_id, servicio_id)` |
 
-Las claves foráneas enlazan perfil con usuario; servicio con usuario y categoría; solicitud con cliente y servicio; propuesta con solicitud y autor; notificador con usuario; solicitud; conversacion con servicio y cliente; mensaje con conversacion y autor; servicio_guardado con usuario y servicio.
+Las claves foráneas enlazan perfil con usuario; servicio con usuario y categoría; solicitud con cliente y servicio; propuesta con solicitud y autor; notificador con usuario; solicitud; conversacion con servicio y cliente; mensaje con conversacion y autor; servicio_guardado con usuario y servicio;sancion con usuario.
 
 Los campos académicos y de servicios del formulario de [CU-04](requisitos.md#cu-04-crear-y-actualizar-perfil) (carrera, semestre, avance, intereses, experiencia, especialidad) se agregarán a `perfil` en una migración posterior. `google_sub` guarda el claim `sub` de Google, identificador estable de la cuenta. El esquema original incluía `password_hash`, `telefono` en usuario y `verificado` en perfil; se retiraron porque no hay contraseñas, el teléfono de contacto vive en perfil y toda cuenta queda verificada al iniciar sesión. Usuario y perfil se crean en la misma transacción al guardar el formulario de [CU-04](requisitos.md#cu-04-crear-y-actualizar-perfil); no existe usuario sin perfil. `perfil.horarios_disponibilidad` guarda un arreglo JSON de franjas semanales, por ejemplo `[{"dia":"LUNES","inicio":"08:00","fin":"10:00"}]`, con `dia` de `LUNES` a `DOMINGO`, horas `HH:MM` e `inicio` anterior a `fin`. SQLite no tiene tipo JSON de columna, así que se guarda como texto con un `CHECK` de `json_valid`; la aplicación valida la forma de cada franja. Los valores de `tipo_notificacion` son los enumerados en entidades y asociaciones.
 
