@@ -18,7 +18,12 @@
         <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
     </div>
 
-    <article>
+    <article th:with="estado=${solicitud.estado.name()},
+                      estadoTexto=${#strings.capitalize(#strings.toLowerCase(estado))},
+                      miId=${esCliente} ? ${solicitud.cliente.id} : ${solicitud.servicio.ofertador.id},
+                      contraparte=${esCliente} ? ${solicitud.servicio.ofertador} : ${solicitud.cliente},
+                      ultima=${propuestas[#lists.size(propuestas) - 1]},
+                      acordada=${estado == 'ACTIVA' or estado == 'CERRADA'}">
         <header class="page-head">
             <h1>Solicitud de contratación</h1>
             <p class="byline">
@@ -26,207 +31,345 @@
             </p>
         </header>
 
-        <section class="panel" aria-labelledby="resumen">
-            <h2 id="resumen">Resumen</h2>
-            <dl class="facts">
-                <div>
-                    <dt>Estado</dt>
-                    <dd th:text="${solicitud.estado}">NEGOCIANDO</dd>
-                </div>
-                <div>
-                    <dt>Cliente</dt>
-                    <dd th:text="${solicitud.cliente.nombre}">Nombre</dd>
-                </div>
-                <div>
-                    <dt>Ofertador</dt>
-                    <dd th:text="${solicitud.servicio.ofertador.nombre}">Nombre</dd>
-                </div>
-                <div>
-                    <dt>Creada</dt>
-                    <dd th:text="${fecha.texto(solicitud.fechaCreacion)}">3 de noviembre de 2026, 12:00</dd>
-                </div>
-                <div>
-                    <dt>Última actividad</dt>
-                    <dd th:text="${fecha.texto(solicitud.fechaUltimaActividad)}">3 de noviembre de 2026, 12:00</dd>
-                </div>
-            </dl>
-        </section>
-<!-- SECCIÓN DE ACUERDO Y FINALIZACIÓN DEL SERVICIO (COMPRA-CLI-H05) -->
-        <section th:if="${acuerdoFinal != null}" class="panel mt-6" aria-labelledby="acuerdo-final">
-            <h2 id="acuerdo-final">Condiciones acordadas</h2>
-            <dl class="facts">
-                <div>
-                    <dt>Tarifa acordada</dt>
-                    <dd th:text="${formato.pesos(acuerdoFinal.tarifaPorHora)}">$25.000 COP</dd>
-                </div>
-                <div>
-                    <dt>Intensidad horaria acordada</dt>
-                    <dd th:text="${acuerdoFinal.intensidadHoraria + ' horas por semana'}">4 horas por semana</dd>
-                </div>
-            </dl>
+        <div class="request-layout">
+            <aside class="request-side">
+                <section class="panel request-summary" aria-labelledby="resumen">
+                    <h2 id="resumen">Resumen</h2>
+                    <dl class="facts">
+                        <div>
+                            <dt>Estado</dt>
+                            <dd th:text="${estadoTexto}">Negociando</dd>
+                        </div>
+                        <th:block th:if="${acuerdoFinal != null}">
+                            <div>
+                                <dt>Tarifa acordada</dt>
+                                <dd th:text="${formato.pesos(acuerdoFinal.tarifaPorHora)}">$25.000 COP</dd>
+                            </div>
+                            <div>
+                                <dt>Intensidad horaria acordada</dt>
+                                <dd th:text="${acuerdoFinal.intensidadHoraria + ' horas por semana'}">4 horas por semana</dd>
+                            </div>
+                        </th:block>
+                        <div>
+                            <dt>Cliente</dt>
+                            <dd th:text="${solicitud.cliente.nombre}">Nombre</dd>
+                        </div>
+                        <div>
+                            <dt>Ofertador</dt>
+                            <dd th:text="${solicitud.servicio.ofertador.nombre}">Nombre</dd>
+                        </div>
+                        <div>
+                            <dt>Creada</dt>
+                            <dd th:text="${fecha.texto(solicitud.fechaCreacion)}">3 de noviembre de 2026, 12:00</dd>
+                        </div>
+                        <div>
+                            <dt>Última actividad</dt>
+                            <dd th:text="${fecha.texto(solicitud.fechaUltimaActividad)}">3 de noviembre de 2026, 12:00</dd>
+                        </div>
+                    </dl>
+                </section>
 
-            <form th:if="${puedeFinalizar}" th:action="@{/solicitudes/{id}/finalizar(id=${solicitud.id})}" method="post" class="mt-6">
-                <p class="text-muted">Cuando el servicio contratado haya terminado, confirma su finalización para cerrar definitivamente esta solicitud:</p>
-                <button type="submit" class="btn btn-success fw-bold">
-                    ✓ Confirmar finalización del servicio
-                </button>
-            </form>
-
-            <div th:if="${solicitud.estado.name() == 'ACTIVA' and !puedeFinalizar}" class="alert theme-warning mt-6" role="status">
-                <p><strong>Servicio en curso:</strong> El acuerdo está activo. Cuando finalice, el cliente podrá confirmar el cierre de la solicitud.</p>
-            </div>
-
-            <div th:if="${solicitud.estado.name() == 'CERRADA'}" class="alert theme-success mt-6" role="status">
-                <p><strong>Servicio finalizado y cerrado:</strong> Esta solicitud se encuentra cerrada de forma definitiva y no admite modificaciones posteriores. El historial de propuestas se conserva abajo para consulta.</p>
-            </div>
-
-            <!-- RESEÑA DEL SERVICIO CERRADO (RESEÑA-USR-H01 y H02) -->
-            <form th:if="${puedeResenar}" th:action="@{/solicitudes/{id}/resena(id=${solicitud.id})}" method="post" class="mt-6">
-                <h3 class="h5 mb-4">Calificar a tu contraparte</h3>
-                <div class="mb-4">
-                    <label for="calificacion" class="form-label">Calificación (obligatoria)</label>
-                    <select id="calificacion" name="calificacion" class="form-control" required>
-                        <option value="" selected disabled>Selecciona de 1 a 5</option>
-                        <option value="5">5 · Excelente</option>
-                        <option value="4">4 · Buena</option>
-                        <option value="3">3 · Regular</option>
-                        <option value="2">2 · Mala</option>
-                        <option value="1">1 · Muy mala</option>
-                    </select>
-                </div>
-                <div class="mb-4">
-                    <label for="comentario" class="form-label">Comentario (opcional)</label>
-                    <textarea id="comentario" name="comentario" class="form-control" rows="3" maxlength="1000"></textarea>
-                </div>
-                <button type="submit" class="btn-solid theme-primary">Publicar reseña</button>
-            </form>
-
-            <div th:if="${miResena != null}" id="resena" class="mt-6">
-                <h3 class="h5 mb-2">Tu reseña publicada</h3>
-                <p class="mb-2">
-                    Ya calificaste este servicio con <strong th:text="${miResena.calificacion} + ' / 5'">5 / 5</strong>.
-                </p>
-                <p th:if="${miResena.comentario != null}" class="mb-2" th:text="${miResena.comentario}">Comentario</p>
-                <p th:if="${miResena.fechaActualizacion != null and miResena.fechaActualizacion.isAfter(miResena.fechaPublicacion)}" class="text-muted mb-4">
-                    Última edición: <span th:text="${fecha.texto(miResena.fechaActualizacion)}">3 de noviembre de 2026, 12:00</span>
-                </p>
-
-                <details th:open="${editandoResena}" class="mt-4">
-                    <summary class="btn-outline theme-primary">Editar mi reseña</summary>
-                    <form th:action="@{/solicitudes/{id}/resena/editar(id=${solicitud.id})}" method="post" class="mt-4">
-                        <div class="mb-4">
-                            <label for="calificacion-editar" class="form-label">Calificación (obligatoria)</label>
-                            <select id="calificacion-editar" name="calificacion" class="form-control" required>
-                                <option value="5" th:selected="${resenaFormulario.calificacion == 5}">5 · Excelente</option>
-                                <option value="4" th:selected="${resenaFormulario.calificacion == 4}">4 · Buena</option>
-                                <option value="3" th:selected="${resenaFormulario.calificacion == 3}">3 · Regular</option>
-                                <option value="2" th:selected="${resenaFormulario.calificacion == 2}">2 · Mala</option>
-                                <option value="1" th:selected="${resenaFormulario.calificacion == 1}">1 · Muy mala</option>
+                <!-- RESEÑA DEL SERVICIO CERRADO (RESEÑA-USR-H01 y H02) -->
+                <section th:if="${puedeResenar or miResena != null}" id="resena" class="panel request-followup" aria-labelledby="resena-titulo">
+                    <h2 id="resena-titulo" th:text="${miResena != null} ? 'Tu reseña' : 'Calificar a tu contraparte'">Calificar a tu contraparte</h2>
+                    <form th:if="${puedeResenar}" th:action="@{/solicitudes/{id}/resena(id=${solicitud.id})}" method="post" data-enviar-una-vez class="app-form">
+                        <div>
+                            <label for="calificacion" class="form-label">Calificación</label>
+                            <select id="calificacion" name="calificacion" class="form-control" required>
+                                <option value="" selected disabled>Selecciona de 1 a 5</option>
+                                <option value="5">5 · Excelente</option>
+                                <option value="4">4 · Buena</option>
+                                <option value="3">3 · Regular</option>
+                                <option value="2">2 · Mala</option>
+                                <option value="1">1 · Muy mala</option>
                             </select>
                         </div>
-                        <div class="mb-4">
-                            <label for="comentario-editar" class="form-label">Comentario (opcional)</label>
-                            <textarea id="comentario-editar" name="comentario" class="form-control" rows="3" maxlength="1000"
-                                      th:text="${resenaFormulario.comentario}"></textarea>
+                        <div>
+                            <label for="comentario" class="form-label">Comentario <span class="optional">(opcional)</span></label>
+                            <textarea id="comentario" name="comentario" class="form-control" rows="3" maxlength="1000"></textarea>
                         </div>
-                        <button type="submit" class="btn-solid theme-primary">Guardar cambios</button>
+                        <button type="submit" class="btn-solid theme-primary">Publicar reseña</button>
                     </form>
-                </details>
-            </div>
-        </section>
-        <!-- DENUNCIAR UN INCUMPLIMIENTO (DENUNCIA-USR-H01) -->
-        <section th:if="${puedeDenunciar or yaDenuncio}" class="panel mt-6" aria-labelledby="denuncia">
-            <h2 id="denuncia">¿Hubo un incumplimiento?</h2>
-            <p th:if="${puedeDenunciar}" class="text-muted">Si tu contraparte incumplió lo acordado, puedes registrar una denuncia con evidencia.</p>
-            <a th:if="${puedeDenunciar}" class="btn-outline theme-danger"
-               th:href="@{/denuncias/nueva(solicitud=${solicitud.id})}">Denunciar un incumplimiento</a>
-            <p th:if="${yaDenuncio}" class="text-muted mb-0">
-                Ya denunciaste este servicio. <a th:href="@{/denuncias}">Ver mis denuncias</a>.
-            </p>
-        </section>
-        <section class="panel" aria-labelledby="historial">
-            <h2 id="historial">Propuestas</h2>
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th scope="col">Ronda</th>
-                        <th scope="col">Autor</th>
-                        <th scope="col">Tarifa por hora</th>
-                        <th scope="col">Horas por semana</th>
-                        <th scope="col">Enviada</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr th:each="propuesta : ${propuestas}">
-                        <td th:text="${propuesta.numeroRonda}">1</td>
-                        <td th:text="${propuesta.autor.nombre}">Nombre</td>
-                        <td th:text="${formato.pesos(propuesta.tarifaPorHora)}">$25.000 COP</td>
-                        <td th:text="${propuesta.intensidadHoraria}">4</td>
-                        <td th:text="${fecha.texto(propuesta.fechaEnvio)}">3 de noviembre de 2026, 12:00</td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
 
-<!-- SECCIÓN DE RESPUESTA Y NEGOCIACIÓN (COMPRA-CLI-H02) -->
-        <section th:if="${esMiTurno}" class="panel mt-6" aria-labelledby="negociacion">
-            <h2 id="negociacion">Responder a la propuesta</h2>
+                    <th:block th:if="${miResena != null}">
+                        <p class="mb-2">
+                            Ya calificaste este servicio con <strong th:text="${miResena.calificacion} + ' / 5'">5 / 5</strong>.
+                        </p>
+                        <p th:if="${miResena.comentario != null}" class="prose mb-2" th:text="${miResena.comentario}">Comentario</p>
+                        <p th:if="${miResena.fechaActualizacion != null and miResena.fechaActualizacion.isAfter(miResena.fechaPublicacion)}" class="empty-note mb-0">
+                            Última edición: <span th:text="${fecha.texto(miResena.fechaActualizacion)}">3 de noviembre de 2026, 12:00</span>
+                        </p>
 
-            <!-- 1. Botón Aceptar -->
-            <form th:action="@{/solicitudes/{id}/aceptar(id=${solicitud.id})}" method="post" class="mb-6">
-                <input type="hidden" name="propuestaId" th:value="${propuestaVigenteId}">
-                <p class="text-muted">Si estás de acuerdo con la tarifa y la intensidad horaria vigentes, puedes cerrar el acuerdo:</p>
-                <fieldset th:if="${!otrasNegociaciones.isEmpty()}" class="form-section mb-4">
-                    <legend>Tus otras solicitudes en negociación</legend>
-                    <p class="form-section-help">Marca las que buscan lo mismo que este servicio para cancelarlas al aceptar. Avisaremos a esos ofertadores.</p>
-                    <div class="form-field form-check-field" th:each="otra : ${otrasNegociaciones}">
-                        <input type="checkbox" name="cancelar" th:value="${otra.id}"
-                               th:id="${'cancelar-' + otra.id}">
-                        <label th:for="${'cancelar-' + otra.id}"
-                               th:text="${otra.servicio.titulo + ' · ' + otra.servicio.ofertador.nombre}">Servicio · Ofertador</label>
+                        <details th:open="${editandoResena}" class="mt-4">
+                            <summary class="btn-outline theme-primary">Editar mi reseña</summary>
+                            <form th:action="@{/solicitudes/{id}/resena/editar(id=${solicitud.id})}" method="post" data-enviar-una-vez class="app-form mt-4">
+                                <div>
+                                    <label for="calificacion-editar" class="form-label">Calificación</label>
+                                    <select id="calificacion-editar" name="calificacion" class="form-control" required>
+                                        <option value="5" th:selected="${resenaFormulario.calificacion == 5}">5 · Excelente</option>
+                                        <option value="4" th:selected="${resenaFormulario.calificacion == 4}">4 · Buena</option>
+                                        <option value="3" th:selected="${resenaFormulario.calificacion == 3}">3 · Regular</option>
+                                        <option value="2" th:selected="${resenaFormulario.calificacion == 2}">2 · Mala</option>
+                                        <option value="1" th:selected="${resenaFormulario.calificacion == 1}">1 · Muy mala</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="comentario-editar" class="form-label">Comentario <span class="optional">(opcional)</span></label>
+                                    <textarea id="comentario-editar" name="comentario" class="form-control" rows="3" maxlength="1000"
+                                              th:text="${resenaFormulario.comentario}"></textarea>
+                                </div>
+                                <button type="submit" class="btn-solid theme-primary">Guardar cambios</button>
+                            </form>
+                        </details>
+                    </th:block>
+                </section>
+
+                <!-- DENUNCIAR UN INCUMPLIMIENTO (DENUNCIA-USR-H01) -->
+                <section th:if="${puedeDenunciar or yaDenuncio}" class="panel request-followup" aria-labelledby="denuncia">
+                    <h2 id="denuncia">¿Hubo un incumplimiento?</h2>
+                    <th:block th:if="${puedeDenunciar}">
+                        <p class="empty-note">Si tu contraparte incumplió lo acordado, puedes registrar una denuncia con evidencia.</p>
+                        <a class="btn-outline theme-danger" th:href="@{/denuncias/nueva(solicitud=${solicitud.id})}">Denunciar un incumplimiento</a>
+                    </th:block>
+                    <p th:if="${yaDenuncio}" class="empty-note mb-0">
+                        Ya denunciaste este servicio. <a th:href="@{/denuncias}">Ver mis denuncias</a>.
+                    </p>
+                </section>
+            </aside>
+
+            <!-- NEGOCIACIÓN COMO CHAT (COMPRA-CLI-H02) -->
+            <section class="panel chat-window" aria-labelledby="historial">
+                <header class="chat-head">
+                    <span th:replace="~{fragmentos/chat :: avatar(${contraparte.nombre})}"></span>
+                    <div>
+                        <h2 id="historial" th:text="${contraparte.nombre}">Ana Rodríguez</h2>
+                        <p th:text="${esCliente} ? 'Ofertador' : 'Cliente'">Cliente</p>
                     </div>
-                </fieldset>
-                <button type="submit" class="btn btn-success fw-bold">
-                    ✓ Aceptar propuesta vigente
-                </button>
-            </form>
+                    <span class="chat-state" th:classappend="'is-' + ${#strings.toLowerCase(estado)}">
+                        <span class="chat-state-dot" aria-hidden="true"></span>
+                        <span th:text="${estadoTexto}">Negociando</span>
+                    </span>
+                    <a th:if="${esCliente and solicitud.servicio.estado.name() == 'DISPONIBLE'}" class="chat-action"
+                       th:href="@{/servicios/{id}/chat(id=${solicitud.servicio.id})}"
+                       th:title="'Chatear con ' + ${contraparte.nombre}" th:aria-label="'Chatear con ' + ${contraparte.nombre}">
+                        <svg th:replace="~{fragmentos/iconos :: icono('conversaciones')}"></svg>
+                    </a>
+                </header>
 
-            <hr class="my-6">
+                <ol class="chat" aria-label="Historial de propuestas">
+                    <li class="chat-event">
+                        <time th:replace="~{fragmentos/chat :: fecha(${solicitud.fechaCreacion})}"></time>
+                        · <span th:text="${esCliente} ? 'Iniciaste la solicitud' : ${solicitud.cliente.nombre} + ' inició la solicitud'">Ana Rodríguez inició la solicitud</span>
+                    </li>
+                    <li th:each="propuesta, ronda : ${propuestas}"
+                        th:with="propia=${propuesta.autor.id == miId},
+                                 anterior=${ronda.first} ? null : ${propuestas[ronda.index - 1]}"
+                        class="chat-message" th:classappend="${propia} ? 'is-own'">
+                        <th:block th:unless="${propia}"><span th:replace="~{fragmentos/chat :: avatar(${propuesta.autor.nombre})}"></span></th:block>
+                        <div class="chat-message-body">
+                            <p class="chat-meta">
+                                <span th:text="${propia} ? 'Tú' : ${propuesta.autor.nombre}">Ana Rodríguez</span>
+                                <span aria-hidden="true">·</span>
+                                <span>Ronda <th:block th:text="${propuesta.numeroRonda}">1</th:block></span>
+                                <span aria-hidden="true">·</span>
+                                <time th:replace="~{fragmentos/chat :: fecha(${propuesta.fechaEnvio})}"></time>
+                                <span th:if="${estado == 'NEGOCIANDO' and ronda.last}" class="chat-badge">Vigente</span>
+                                <span th:if="${acordada and ronda.last}" class="chat-badge is-accepted">Aceptada</span>
+                            </p>
+                            <div class="chat-bubble">
+                                <dl class="chat-terms">
+                                    <div th:with="cambio=${anterior != null and anterior.tarifaPorHora != propuesta.tarifaPorHora}">
+                                        <dt>Tarifa por hora</dt>
+                                        <dd th:text="${formato.pesos(propuesta.tarifaPorHora)}">$40.000 COP</dd>
+                                        <dd th:if="${cambio}" class="chat-prev">
+                                            antes <s th:text="${formato.pesos(anterior.tarifaPorHora)}">$45.000 COP</s>
+                                        </dd>
+                                    </div>
+                                    <div th:with="cambio=${anterior != null and anterior.intensidadHoraria != propuesta.intensidadHoraria}">
+                                        <dt>Horas por semana</dt>
+                                        <dd th:text="${propuesta.intensidadHoraria}">2</dd>
+                                        <dd th:if="${cambio}" class="chat-prev">
+                                            antes <s th:text="${anterior.intensidadHoraria}">3</s>
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        </div>
+                    </li>
+                    <li th:if="${acordada}" class="chat-event is-accepted">
+                        <th:block th:text="${ultima.autor.id == miId} ? (${contraparte.nombre} + ' aceptó tu propuesta') : 'Aceptaste la propuesta'">Aceptaste la propuesta</th:block>
+                        <th:block th:if="${estado == 'ACTIVA'}">
+                            · <time th:replace="~{fragmentos/chat :: fecha(${solicitud.fechaUltimaActividad})}"></time>
+                        </th:block>
+                    </li>
+                    <li th:if="${estado == 'CERRADA'}" class="chat-event is-accepted">
+                        Servicio finalizado ·
+                        <time th:replace="~{fragmentos/chat :: fecha(${solicitud.fechaUltimaActividad})}"></time>
+                    </li>
+                    <li th:if="${estado == 'CANCELADA'}" class="chat-event is-cancelled">
+                        Solicitud cancelada ·
+                        <time th:replace="~{fragmentos/chat :: fecha(${solicitud.fechaUltimaActividad})}"></time>
+                    </li>
+                </ol>
 
-            <!-- 2. Formulario Contraproponer -->
-            <form th:action="@{/solicitudes/{id}/contraproponer(id=${solicitud.id})}" method="post">
-                <h3 class="h5 mb-4">Enviar nueva contrapropuesta</h3>
+                <footer th:if="${estado == 'NEGOCIANDO'}" class="chat-foot">
+                    <div class="chat-turn-text"
+                         th:with="vence=${ultima.autor.id == solicitud.cliente.id} ? ${solicitud.fechaUltimaActividad.plusSeconds(604800)} : null">
+                        <p th:if="${esMiTurno}" class="chat-turn">
+                            <span class="chat-turn-dot" aria-hidden="true"></span>
+                            Te toca responder
+                        </p>
+                        <p th:unless="${esMiTurno}" class="chat-turn is-waiting"
+                           th:text="'Esperando respuesta de ' + ${contraparte.nombre}">Esperando respuesta de Carlos Gómez</p>
+                        <p th:if="${vence != null}" class="chat-deadline">
+                            <th:block th:text="${esCliente} ? 'Si no responde, la solicitud se cancelará el' : 'Responde antes del'">Responde antes del</th:block>
+                            <time th:replace="~{fragmentos/chat :: fecha(${vence})}"></time>
+                        </p>
+                    </div>
+                    <div class="chat-actions">
+                        <button th:if="${puedeRechazar or puedeRetirar}" type="button" class="chat-action is-reject"
+                                data-bs-toggle="dialog" data-bs-target="#dialogo-salir"
+                                th:with="texto=${puedeRechazar} ? 'Rechazar solicitud' : 'Retirarme de la negociación'"
+                                th:title="${texto}" th:aria-label="${texto}">
+                            <svg th:replace="~{fragmentos/iconos :: icono('cerrar')}"></svg>
+                        </button>
+                        <th:block th:if="${esMiTurno}">
+                            <button type="button" class="chat-action is-counter" data-bs-toggle="dialog" data-bs-target="#dialogo-contrapropuesta"
+                                    title="Contraproponer" aria-label="Contraproponer">
+                                <svg th:replace="~{fragmentos/iconos :: icono('editar')}"></svg>
+                            </button>
+                            <button type="button" class="chat-action is-accept" data-bs-toggle="dialog" data-bs-target="#dialogo-aceptar"
+                                    title="Aceptar propuesta vigente" aria-label="Aceptar propuesta vigente">
+                                <svg th:replace="~{fragmentos/iconos :: icono('aceptar')}"></svg>
+                            </button>
+                        </th:block>
+                    </div>
+                </footer>
 
-                <div class="mb-4">
-                    <label for="tarifaPorHora" class="form-label">Nueva tarifa por hora (COP):</label>
-                    <input type="number" id="tarifaPorHora" name="tarifaPorHora" class="form-control" placeholder="Ej: 25000" min="1">
-                </div>
-
-                <div class="mb-4" th:if="${!esCliente}">
-                    <label for="intensidadHoraria" class="form-label">Nuevas horas semanales:</label>
-                    <input type="number" id="intensidadHoraria" name="intensidadHoraria" class="form-control" placeholder="Ej: 4" min="1" max="168">
-                </div>
-
-                <button type="submit" class="btn-outline">
-                    Enviar contrapropuesta
-                </button>
-            </form>
-        </section>
-
-        <!-- Mensaje cuando no es tu turno -->
-        <div th:if="${solicitud.estado.name() == 'NEGOCIANDO' and !esMiTurno}" class="alert theme-warning mt-6" role="status">
-            <p><strong>Esperando respuesta:</strong> Has enviado tu propuesta. Debes esperar a que la otra persona responda o acepte.</p>
+                <!-- ACUERDO Y FINALIZACIÓN DEL SERVICIO (COMPRA-CLI-H05) -->
+                <footer th:if="${estado == 'ACTIVA'}" class="chat-foot">
+                    <p class="chat-turn">
+                        <span class="chat-turn-dot" aria-hidden="true"></span>
+                        <span th:text="${puedeFinalizar} ? 'Servicio en curso' : 'Servicio en curso. El cliente confirmará cuando termine.'">Servicio en curso</span>
+                    </p>
+                    <div class="chat-actions">
+                        <button th:if="${puedeFinalizar}" type="button" class="btn-solid theme-primary btn-sm"
+                                data-bs-toggle="dialog" data-bs-target="#dialogo-finalizar">Confirmar finalización del servicio</button>
+                    </div>
+                </footer>
+                <footer th:if="${estado == 'CANCELADA' and esCliente and solicitud.servicio.estado.name() == 'DISPONIBLE'}" class="chat-foot">
+                    <p class="chat-turn is-waiting">El servicio sigue disponible.</p>
+                    <div class="chat-actions">
+                        <a class="btn-outline theme-primary btn-sm" th:href="@{/servicios/{id}/solicitar(id=${solicitud.servicio.id})}">Volver a solicitar</a>
+                    </div>
+                </footer>
+                <footer th:if="${estado == 'CERRADA'}" class="chat-foot">
+                    <p class="chat-turn is-waiting">Servicio finalizado y cerrado. El historial se conserva para consulta.</p>
+                </footer>
+            </section>
         </div>
 
-        <form th:if="${puedeRechazar}" th:action="@{/solicitudes/{id}/rechazar(id=${solicitud.id})}" method="post" class="mt-6">
-            <button type="submit" class="btn-outline theme-danger">Rechazar solicitud</button>
-        </form>
+        <dialog th:if="${puedeRechazar or puedeRetirar}" id="dialogo-salir" class="dialog" aria-labelledby="dialogo-salir-titulo">
+            <form th:action="${puedeRechazar} ? @{/solicitudes/{id}/rechazar(id=${solicitud.id})} : @{/solicitudes/{id}/retirar(id=${solicitud.id})}" method="post" data-enviar-una-vez>
+                <div class="dialog-header">
+                    <h2 id="dialogo-salir-titulo" class="dialog-title" th:text="${puedeRechazar} ? '¿Rechazar la solicitud?' : '¿Retirarte de la negociación?'">¿Rechazar la solicitud?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Cerrar"></button>
+                </div>
+                <div class="dialog-body">
+                    <p class="mb-0" th:text="'La negociación terminará y avisaremos a ' + ${contraparte.nombre} + '. No podrás deshacerlo.'">La negociación terminará y avisaremos a Ana Rodríguez. No podrás deshacerlo.</p>
+                </div>
+                <div class="dialog-footer">
+                    <button type="button" class="btn-text" data-bs-dismiss="dialog">Volver</button>
+                    <button type="submit" class="btn-solid theme-danger" th:text="${puedeRechazar} ? 'Rechazar solicitud' : 'Retirarme de la negociación'">Rechazar solicitud</button>
+                </div>
+            </form>
+        </dialog>
 
-        <form th:if="${puedeRetirar}" th:action="@{/solicitudes/{id}/retirar(id=${solicitud.id})}" method="post" class="mt-6">
-            <button type="submit" class="btn-outline theme-danger">Retirarme de la negociación</button>
-        </form>
+        <th:block th:if="${esMiTurno}">
+            <dialog id="dialogo-contrapropuesta" class="dialog" aria-labelledby="dialogo-contrapropuesta-titulo">
+                <form th:action="@{/solicitudes/{id}/contraproponer(id=${solicitud.id})}" method="post" data-contrapropuesta data-enviar-una-vez>
+                    <div class="dialog-header">
+                        <h2 id="dialogo-contrapropuesta-titulo" class="dialog-title">Contraproponer</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="dialog-body app-form">
+                        <div>
+                            <label for="tarifaPorHora" class="form-label">Tarifa por hora (COP)</label>
+                            <input type="number" id="tarifaPorHora" name="tarifaPorHora" class="form-control" min="1" step="1" required
+                                   th:value="${ultima.tarifaPorHora}" th:attr="data-vigente=${ultima.tarifaPorHora}" inputmode="numeric">
+                            <p class="form-text mb-0" th:text="'Vigente: ' + ${formato.pesos(ultima.tarifaPorHora)}">Vigente: $40.000 COP</p>
+                        </div>
+                        <div th:if="${!esCliente}">
+                            <label for="intensidadHoraria" class="form-label">Horas por semana</label>
+                            <input type="number" id="intensidadHoraria" name="intensidadHoraria" class="form-control" min="1" max="168" step="1" required
+                                   th:value="${ultima.intensidadHoraria}" th:attr="data-vigente=${ultima.intensidadHoraria}" inputmode="numeric">
+                            <p class="form-text mb-0" th:text="'Vigente: ' + ${ultima.intensidadHoraria}">Vigente: 2</p>
+                        </div>
+                        <p class="form-text mb-0" th:text="${esCliente} ? 'Cambia la tarifa para enviar una contrapropuesta.' : 'Cambia la tarifa o las horas para enviar una contrapropuesta.'">Cambia la tarifa para enviar una contrapropuesta.</p>
+                    </div>
+                    <div class="dialog-footer">
+                        <button type="button" class="btn-text" data-bs-dismiss="dialog">Cancelar</button>
+                        <button type="submit" class="btn-solid theme-primary">Enviar contrapropuesta</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="dialogo-aceptar" class="dialog" aria-labelledby="dialogo-aceptar-titulo">
+                <form th:action="@{/solicitudes/{id}/aceptar(id=${solicitud.id})}" method="post" data-enviar-una-vez>
+                    <input type="hidden" name="propuestaId" th:value="${propuestaVigenteId}">
+                    <div class="dialog-header">
+                        <h2 id="dialogo-aceptar-titulo" class="dialog-title">¿Aceptar la propuesta vigente?</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="dialog-body app-form">
+                        <dl class="chat-terms chat-bubble">
+                            <div>
+                                <dt>Tarifa por hora</dt>
+                                <dd th:text="${formato.pesos(ultima.tarifaPorHora)}">$40.000 COP</dd>
+                            </div>
+                            <div>
+                                <dt>Horas por semana</dt>
+                                <dd th:text="${ultima.intensidadHoraria}">2</dd>
+                            </div>
+                        </dl>
+                        <p class="mb-0">Al aceptar se cierra la negociación y el servicio queda activo.</p>
+                        <fieldset th:if="${!otrasNegociaciones.isEmpty()}" class="form-section p-0 border-0">
+                            <legend>Tus otras solicitudes en negociación</legend>
+                            <p class="form-section-help">Marca las que buscan lo mismo que este servicio para cancelarlas al aceptar. Avisaremos a esos ofertadores.</p>
+                            <div class="form-field form-check-field" th:each="otra : ${otrasNegociaciones}">
+                                <input type="checkbox" name="cancelar" th:value="${otra.id}"
+                                       th:id="${'cancelar-' + otra.id}">
+                                <label th:for="${'cancelar-' + otra.id}"
+                                       th:text="${otra.servicio.titulo + ' · ' + otra.servicio.ofertador.nombre}">Servicio · Ofertador</label>
+                            </div>
+                        </fieldset>
+                    </div>
+                    <div class="dialog-footer">
+                        <button type="button" class="btn-text" data-bs-dismiss="dialog">Volver</button>
+                        <button type="submit" class="btn-solid theme-primary">Aceptar propuesta</button>
+                    </div>
+                </form>
+            </dialog>
+        </th:block>
+
+        <dialog th:if="${puedeFinalizar}" id="dialogo-finalizar" class="dialog" aria-labelledby="dialogo-finalizar-titulo">
+            <form th:action="@{/solicitudes/{id}/finalizar(id=${solicitud.id})}" method="post" data-enviar-una-vez>
+                <div class="dialog-header">
+                    <h2 id="dialogo-finalizar-titulo" class="dialog-title">¿Terminó el servicio?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Cerrar"></button>
+                </div>
+                <div class="dialog-body">
+                    <p class="mb-0">La solicitud quedará cerrada de forma definitiva y podrás calificar a tu contraparte.</p>
+                </div>
+                <div class="dialog-footer">
+                    <button type="button" class="btn-text" data-bs-dismiss="dialog">Volver</button>
+                    <button type="submit" class="btn-solid theme-primary">Confirmar finalización</button>
+                </div>
+            </form>
+        </dialog>
     </article>
 </main>
 <script th:replace="~{fragmentos/bootstrap :: scripts}"></script>
+<script type="module" th:src="@{/js/solicitud/solicitud.js}"></script>
 </body>
 </html>

@@ -244,6 +244,16 @@ class ChatControllerTests {
                 .andExpect(content().string(not(containsString("<script>alert(1)"))));
     }
 
+    @Test
+    void lasLineasEnBlancoSeguidasSeMuestranComoUnaSolaSinCambiarElMensajeGuardado() throws Exception {
+        chat.enviarAlOfertador(betoId, servicioId, "Hola\r\n\r\n  \r\n\r\n\r\nAna\n\nSegundo párrafo");
+
+        mvc.perform(get("/conversaciones/" + conversacionId()).with(ana()))
+                .andExpect(content().string(containsString(">Hola\r\n\r\nAna\n\nSegundo párrafo<")));
+        mvc.perform(get("/api/conversaciones/" + conversacionId() + "/mensajes").with(ana()))
+                .andExpect(content().string(containsString("Hola\\r\\n\\r\\n  \\r\\n\\r\\n\\r\\nAna")));
+    }
+
     // ---- JSON del polling ----
 
     @Test
