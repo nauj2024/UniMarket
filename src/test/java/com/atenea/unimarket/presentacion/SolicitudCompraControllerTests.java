@@ -251,7 +251,7 @@ class SolicitudCompraControllerTests {
 
         mvc.perform(get("/solicitudes/" + solicitudId).with(beto()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("NEGOCIANDO")))
+                .andExpect(content().string(containsString("Negociando")))
                 .andExpect(content().string(containsString("$20.000 COP")))
                 .andExpect(content().string(not(containsString("Rechazar solicitud"))));
     }

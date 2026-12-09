@@ -14,24 +14,20 @@
         <p>Tus chats con clientes y ofertadores, el más reciente primero.</p>
     </div>
 
-    <section class="panel" th:unless="${#lists.isEmpty(conversaciones)}" aria-label="Conversaciones">
-        <ul class="service-list">
-            <li th:each="resumen : ${conversaciones}">
-                <article class="service-row">
-                    <h2>
-                        <a th:href="@{/conversaciones/{id}(id=${resumen.conversacion.id})}"
-                           th:text="${resumen.otraPersona.nombre}">Ana</a>
-                    </h2>
-                    <p class="byline">
-                        Sobre <span th:text="${resumen.conversacion.servicio.titulo}">Cálculo I</span>
-                    </p>
-                    <p class="mb-0"
-                       th:text="${(resumen.ultimoEsDe(yoId) ? 'Tú: ' : '') + #strings.abbreviate(resumen.ultimoMensaje.contenido, 120)}">Tú: Hola, ¿sigue disponible?</p>
-                    <p class="service-meta">
-                        <time th:datetime="${resumen.ultimoMensaje.fechaEnvio}"
-                              th:text="${fecha.texto(resumen.ultimoMensaje.fechaEnvio)}">3 de noviembre de 2026, 12:00</time>
-                    </p>
-                </article>
+    <section class="panel conversation-list-panel" th:unless="${#lists.isEmpty(conversaciones)}" aria-label="Conversaciones">
+        <ul class="conversation-list">
+            <li th:each="resumen : ${conversaciones}" class="conversation-item">
+                <span th:replace="~{fragmentos/chat :: avatar(${resumen.otraPersona.nombre})}"></span>
+                <h2>
+                    <a th:href="@{/conversaciones/{id}(id=${resumen.conversacion.id})}"
+                       th:text="${resumen.otraPersona.nombre}">Ana</a>
+                </h2>
+                <time th:replace="~{fragmentos/chat :: cuando(${resumen.ultimoMensaje.fechaEnvio})}"></time>
+                <p class="conversation-about">
+                    Sobre <span th:text="${resumen.conversacion.servicio.titulo}">Cálculo I</span>
+                </p>
+                <p class="conversation-preview"
+                   th:text="${(resumen.ultimoEsDe(yoId) ? 'Tú: ' : '') + #strings.abbreviate(resumen.ultimoMensaje.contenido, 120)}">Tú: Hola, ¿sigue disponible?</p>
             </li>
         </ul>
     </section>

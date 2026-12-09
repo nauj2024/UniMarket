@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Iniciales de una persona, p. ej. "AR" para "Ana Rodríguez". -->
+<span th:fragment="avatar(nombre)" class="chat-avatar" aria-hidden="true"
+      th:with="partes=${#strings.arraySplit(#strings.trim(nombre), ' ')}"
+      th:text="${#strings.toUpperCase(#strings.substring(partes[0], 0, 1)
+               + (#arrays.length(partes) > 1 ? #strings.substring(partes[1], 0, 1) : ''))}">AR</span>
+
+<!-- Fecha corta en hora de Bogotá, p. ej. "8 dic, 22:05", con la fecha completa como título. -->
+<time th:fragment="fecha(momento)" th:datetime="${momento}" th:title="${fecha.texto(momento)}"
+      th:with="meses=${#strings.arraySplit('- ene feb mar abr may jun jul ago sep oct nov dic', ' ')},
+               zona='America/Bogota'"
+      th:text="${#temporals.format(momento, 'd', zona) + ' ' + meses[#temporals.format(momento, 'M', zona)]
+               + ', ' + #temporals.format(momento, 'HH:mm', zona)}">8 dic, 22:05</time>
+
+<!-- Separador de día en un chat: "Hoy", "8 de diciembre" o, de otro año, "8 de diciembre de 2025". -->
+<time th:fragment="dia(momento)" th:datetime="${#temporals.format(momento, 'yyyy-MM-dd', 'America/Bogota')}"
+      th:with="zona='America/Bogota',
+               ahora=${#temporals.createNowForTimeZone('America/Bogota')},
+               meses=${#strings.arraySplit('- enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre', ' ')}"
+      th:text="${#temporals.format(momento, 'yyyy-MM-dd', zona) == #temporals.format(ahora, 'yyyy-MM-dd', zona)} ? 'Hoy'
+               : ${#temporals.format(momento, 'd', zona) + ' de ' + meses[#temporals.format(momento, 'M', zona)]
+                  + (#temporals.format(momento, 'yyyy', zona) == #temporals.format(ahora, 'yyyy', zona)
+                     ? '' : ' de ' + #temporals.format(momento, 'yyyy', zona))}">Hoy</time>
+
+<!-- Momento compacto para listas: la hora si fue hoy, "8 dic" este año, "8 dic 2025" si es de otro. -->
+<time th:fragment="cuando(momento)" th:datetime="${momento}" th:title="${fecha.texto(momento)}"
+      th:with="zona='America/Bogota',
+               ahora=${#temporals.createNowForTimeZone('America/Bogota')},
+               meses=${#strings.arraySplit('- ene feb mar abr may jun jul ago sep oct nov dic', ' ')},
+               corta=${#temporals.format(momento, 'd', zona) + ' ' + meses[#temporals.format(momento, 'M', zona)]}"
+      th:text="${#temporals.format(momento, 'yyyy-MM-dd', zona) == #temporals.format(ahora, 'yyyy-MM-dd', zona)}
+               ? ${#temporals.format(momento, 'HH:mm', zona)}
+               : (${#temporals.format(momento, 'yyyy', zona) == #temporals.format(ahora, 'yyyy', zona)}
+                  ? ${corta} : ${corta + ' ' + #temporals.format(momento, 'yyyy', zona)})">22:05</time>
+</body>
+</html>

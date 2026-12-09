@@ -9,7 +9,7 @@
 <body>
 <header th:replace="~{fragmentos/encabezado :: encabezado('conversaciones')}"></header>
 <main class="container app-main">
-    <article>
+    <article th:with="soyOfertador=${servicio.ofertador.id == yoId}, zona='America/Bogota'">
         <header class="page-head">
             <h1 th:text="'Chat con ' + ${otraPersona}">Chat con Ana</h1>
             <p class="byline">
@@ -18,53 +18,96 @@
             </p>
         </header>
 
-        <section class="panel" aria-labelledby="mensajes-titulo">
-            <h2 id="mensajes-titulo">Mensajes</h2>
-            <p id="sin-mensajes" th:if="${#lists.isEmpty(mensajes)}" class="mb-0">
-                Todavía no hay mensajes. Escribe el primero para iniciar la conversación.
-            </p>
-            <ul id="lista-mensajes" class="service-list" aria-live="polite"
-                th:attr="data-url-mensajes=${urlMensajes != null} ? @{${urlMensajes}} : null">
-                <li th:each="mensaje : ${mensajes}" th:attr="data-id=${mensaje.id}">
-                    <article class="service-row">
-                        <h3 th:text="${mensaje.autor.id == yoId} ? 'Tú' : ${mensaje.autor.nombre}">Ana</h3>
-                        <p class="prose mb-0" th:text="${mensaje.contenido}">Hola, ¿sigue disponible?</p>
-                        <p class="service-meta">
-                            <time th:datetime="${mensaje.fechaEnvio}" th:text="${fecha.texto(mensaje.fechaEnvio)}">3 de noviembre de 2026, 12:00</time>
-                        </p>
-                    </article>
-                </li>
-            </ul>
-        </section>
+        <div class="conversation-layout">
+            <section class="panel chat-window conversation-window" aria-labelledby="mensajes-titulo">
+                <header class="chat-head">
+                    <span th:replace="~{fragmentos/chat :: avatar(${otraPersona})}"></span>
+                    <div>
+                        <h2 id="mensajes-titulo" th:text="${otraPersona}">Ana Rodríguez</h2>
+                        <p th:text="${soyOfertador} ? 'Cliente' : 'Ofertador'">Ofertador</p>
+                    </div>
+                </header>
 
-        <form th:action="@{${accionEnvio}}" th:object="${nuevoMensaje}" method="post" novalidate class="app-form"
-              onsubmit="this.querySelector('button[type=submit]').disabled = true">
-            <div th:if="${#fields.hasErrors('*')}" role="alert" class="alert theme-danger form-errors">
-                <div>
-                    <h2>Revisa tu mensaje</h2>
-                    <ul>
-                        <li th:each="error : ${#fields.allErrors()}" th:text="${error}">Error</li>
-                    </ul>
+                <!-- column-reverse deja el scroll anclado abajo: se abre en el último mensaje y sigue a los nuevos. -->
+                <div class="chat-scroll-wrap">
+                    <button type="button" id="ir-al-final" class="chat-jump" hidden>Mensajes nuevos ↓</button>
+                    <div class="chat-scroll" tabindex="0" aria-label="Mensajes">
+                        <ol id="lista-mensajes" class="chat" aria-live="polite"
+                            th:attr="data-url-mensajes=${urlMensajes != null} ? @{${urlMensajes}} : null">
+                            <li id="sin-mensajes" th:if="${#lists.isEmpty(mensajes)}" class="chat-event">
+                                Todavía no hay mensajes. Escribe el primero para iniciar la conversación.
+                            </li>
+                            <th:block th:each="mensaje, i : ${mensajes}"
+                                      th:with="propio=${mensaje.autor.id == yoId},
+                                               dia=${#temporals.format(mensaje.fechaEnvio, 'yyyy-MM-dd', zona)},
+                                               previo=${i.first} ? null : ${mensajes[i.index - 1]},
+                                               nuevoDia=${previo == null or #temporals.format(previo.fechaEnvio, 'yyyy-MM-dd', zona) != dia},
+                                               seguido=${!nuevoDia and previo.autor.id == mensaje.autor.id}">
+                                <li th:if="${nuevoDia}" class="chat-event chat-day">
+                                    <time th:replace="~{fragmentos/chat :: dia(${mensaje.fechaEnvio})}"></time>
+                                </li>
+                                <li class="chat-message"
+                                    th:classappend="${(propio ? 'is-own' : '') + (seguido ? ' is-continued' : '')}"
+                                    th:attr="data-id=${mensaje.id}, data-dia=${dia}, data-propio=${propio}">
+                                    <th:block th:unless="${propio}"><span th:replace="~{fragmentos/chat :: avatar(${mensaje.autor.nombre})}"></span></th:block>
+                                    <div class="chat-bubble chat-text">
+                                        <span class="visually-hidden" th:text="${propio} ? 'Tú:' : ${mensaje.autor.nombre} + ':'">Tú:</span>
+                                        <p class="chat-text-body" th:id="'mensaje-' + ${mensaje.id}"
+                                           th:text="${mensaje.contenido.replaceAll('(\r?\n)[ \t]*\r?\n[ \t]*(?:\r?\n[ \t]*)+', '$1$1')}">Hola, ¿sigue disponible?</p>
+                                        <time class="chat-time" th:datetime="${mensaje.fechaEnvio}" th:title="${fecha.texto(mensaje.fechaEnvio)}"
+                                              th:text="${#temporals.format(mensaje.fechaEnvio, 'HH:mm', zona)}">12:00</time>
+                                    </div>
+                                </li>
+                            </th:block>
+                        </ol>
+                    </div>
                 </div>
-            </div>
 
-            <div class="form-card">
-                <div class="form-field">
-                    <label for="contenido">Tu mensaje</label>
-                    <textarea th:field="*{contenido}" id="contenido" class="form-control" rows="3" required
+                <form th:action="@{${accionEnvio}}" th:object="${nuevoMensaje}" method="post" novalidate class="chat-compose"
+                      onsubmit="this.querySelector('button[type=submit]').disabled = true">
+                    <div th:if="${#fields.hasErrors('*')}" id="contenido-error" role="alert" class="chat-compose-error form-errors">
+                        <strong th:each="error : ${#fields.allErrors()}" th:text="${error}">Error</strong>
+                    </div>
+                    <label for="contenido" class="visually-hidden">Tu mensaje</label>
+                    <textarea th:field="*{contenido}" id="contenido" class="form-control" rows="1" required
+                              th:placeholder="'Mensaje para ' + ${otraPersona}"
                               th:maxlength="${limite}"
                               th:classappend="${#fields.hasErrors('contenido')} ? 'is-invalid'"
                               th:attr="aria-invalid=${#fields.hasErrors('contenido')},
                                        aria-errormessage=${#fields.hasErrors('contenido')} ? 'contenido-error' : null"></textarea>
-                    <strong th:if="${#fields.hasErrors('contenido')}" id="contenido-error" class="field-error"
-                            th:errors="*{contenido}">Error</strong>
-                </div>
-                <div class="form-actions">
-                    <button type="submit" class="btn-solid theme-primary">Enviar</button>
-                    <a th:href="@{/servicios/{id}(id=${servicio.id})}" class="btn-outline theme-primary">Volver al servicio</a>
-                </div>
-            </div>
-        </form>
+                    <button type="submit" class="chat-action is-accept" title="Enviar" aria-label="Enviar">
+                        <svg th:replace="~{fragmentos/iconos :: icono('enviar')}"></svg>
+                    </button>
+                    <p id="contenido-contador" class="chat-counter" aria-live="polite" hidden></p>
+                </form>
+            </section>
+
+            <aside class="panel conversation-service" aria-labelledby="servicio-titulo">
+                <h2 id="servicio-titulo">Servicio</h2>
+                <dl class="facts">
+                    <div>
+                        <dt>Título</dt>
+                        <dd><a th:href="@{/servicios/{id}(id=${servicio.id})}" th:text="${servicio.titulo}">Servicio</a></dd>
+                    </div>
+                    <div>
+                        <dt>Ofertador</dt>
+                        <dd th:text="${soyOfertador} ? 'Tú' : ${servicio.ofertador.nombre}">Carlos Gómez</dd>
+                    </div>
+                    <div>
+                        <dt>Tarifa por hora</dt>
+                        <dd th:text="'$' + ${#numbers.formatInteger(servicio.tarifaPorHora, 1, 'POINT')} + ' COP'">$40.000 COP</dd>
+                    </div>
+                    <div>
+                        <dt>Horas por semana</dt>
+                        <dd th:text="${servicio.intensidadHoraria}">2</dd>
+                    </div>
+                </dl>
+                <p th:if="${servicio.estado.name() != 'DISPONIBLE'}" class="empty-note mt-4 mb-0">
+                    Este servicio ya no recibe solicitudes. Puedes seguir conversando aquí.
+                </p>
+                <a th:href="@{/servicios/{id}(id=${servicio.id})}" class="btn-outline theme-primary mt-5">Ver servicio</a>
+            </aside>
+        </div>
     </article>
 </main>
 <script th:replace="~{fragmentos/bootstrap :: scripts}"></script>
